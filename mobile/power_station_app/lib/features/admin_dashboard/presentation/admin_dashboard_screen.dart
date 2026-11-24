@@ -1,0 +1,528 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/errors/app_result.dart';
+import '../../../core/extensions/currency_extensions.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/field_action_button.dart';
+import '../../../core/widgets/rial_amount_text.dart';
+import '../../../core/widgets/section_card.dart';
+import '../domain/admin_dashboard_models.dart';
+import 'admin_dashboard_controller.dart';
+
+final class AdminDashboardScreen extends ConsumerStatefulWidget {
+  const AdminDashboardScreen({
+    super.key,
+    this.onOpenSubscriberLedger,
+  });
+
+  final ValueChanged<int>? onOpenSubscriberLedger;
+
+  @override
+  ConsumerState<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
+  String? _feedbackBanner;
+  bool _feedbackIsError = false;
+
+  void _showFeedback(String message, {bool isError = false}) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _feedbackBanner = message;
+      _feedbackIsError = isError;
+    });
+  }
+
+  Future<void> _confirmSettleCustody(EmployeeCustodySummary employee) async {
+    final TextEditingController notesController = TextEditingController();
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: const Text('تأكيد تصفية العهدة النقدية', style: AppTypography.sectionTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text('الموظف: ${employee.fullName}', style: AppTypography.fieldLabel),
+            const SizedBox(height: 6),
+            Text(
+              'المبلغ المطلوب استلامه: ${employee.unsettledCustodyAmount.toYemeniRial()}',
+              style: AppTypography.amountMedium,
+            ),
+            Text(
+              'عدد السندات النشطة: ${employee.unsettledReceiptsCount}',
+              style: AppTypography.numericSmall,
+            ),
+            const SizedBox(height: 12),
+            const Text('ملاحظات التصفية (اختياري)', style: AppTypography.fieldLabel),
+            const SizedBox(height: 6),
+            TextField(
+              controller: notesController,
+              decoration: const InputDecoration(hintText: 'مثال: استلام نقدي نهاية اليوم'),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('اعتماد وتصفية العهدة'),
+          ),
+        ],
+      ),
+    );
+
+    final String notes = notesController.text.trim();
+
+    if (confirmed != true) {
+      return;
+    }
+
+    final AppResult<SettlementReceiptSummary> result =
+        await ref.read(adminDashboardControllerProvider.notifier).settleCustody(
+              employeeUserId: employee.employeeUserId,
+              notes: notes.isEmpty ? null : notes,
+            );
+
+    switch (result) {
+      case AppSuccess<SettlementReceiptSummary>(:final SettlementReceiptSummary data):
+        _showFeedback(
+          'تمت تصفية عهدة ${employee.fullName} بمبلغ ${data.totalCollectedAmount.toYemeniRial()} بنجاح.',
+        );
+      case AppFailure<SettlementReceiptSummary>(:final String message):
+        _showFeedback(message, isError: true);
+    }
+  }
+
+  Future<void> _confirmApproveCancellation(PendingCancellationItem item) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text('اعتماد إلغاء سند (${item.localReceiptCode})', style: AppTypography.sectionTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.dangerTint,
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+                border: Border.all(color: AppColors.danger.withValues(alpha: 0.45)),
+              ),
+              child: const Text(
+                'سيتم عكس القيد وإعادة المبلغ إلى مديونية المشترك وإسقاطه من عهدة الموظف.',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.danger,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text('المبلغ: ${item.amountPaid.toYemeniRial()}', style: AppTypography.amountMedium),
+            if (item.cancellationReason != null && item.cancellationReason!.isNotEmpty)
+              Text('سبب الطلب: ${item.cancellationReason}', style: AppTypography.bodySecondary),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('تراجع'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('تأكيد اعتماد الإلغاء'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    final AppResult<void> result = await ref
+        .read(adminDashboardControllerProvider.notifier)
+        .approveCancellation(item.paymentId);
+
+    switch (result) {
+      case AppSuccess<void>():
+        _showFeedback('تم اعتماد إلغاء السند ${item.localReceiptCode} وعكس القيد المالي بنجاح.');
+      case AppFailure<void>(:final String message):
+        _showFeedback(message, isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<AdminDashboardSnapshot> asyncDashboard =
+        ref.watch(adminDashboardControllerProvider);
+
+    return RefreshIndicator(
+      onRefresh: () => ref.read(adminDashboardControllerProvider.notifier).refresh(),
+      child: asyncDashboard.when(
+        loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        error: (Object error, _) => ListView(
+          padding: const EdgeInsets.all(20),
+          children: <Widget>[
+            SectionCard(
+              title: 'تعذر تحميل لوحة المتابعة',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    error.toString().replaceFirst('Bad state: ', ''),
+                    style: AppTypography.bodySecondary.copyWith(color: AppColors.danger),
+                  ),
+                  const SizedBox(height: 12),
+                  FieldActionButton(
+                    label: 'إعادة المحاولة',
+                    variant: FieldButtonVariant.secondary,
+                    onPressed: () =>
+                        ref.read(adminDashboardControllerProvider.notifier).refresh(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        data: (AdminDashboardSnapshot dashboard) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool isTablet = constraints.maxWidth >= 700;
+
+            final Widget custodyCard = _buildEmployeeCustodySection(dashboard);
+            final Widget pendingCard = _buildPendingCancellationsSection(dashboard);
+            final Widget disconnectionCard = _buildDisconnectionListSection(dashboard);
+
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: <Widget>[
+                if (_feedbackBanner != null) ...<Widget>[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _feedbackIsError ? AppColors.dangerTint : AppColors.successTint,
+                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                      border: Border.all(
+                        color: _feedbackIsError ? AppColors.danger : AppColors.success,
+                      ),
+                    ),
+                    child: Text(
+                      _feedbackBanner!,
+                      style: AppTypography.bodySecondary.copyWith(
+                        color: _feedbackIsError ? AppColors.danger : AppColors.success,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _buildExecutiveSummaryStrip(dashboard),
+                const SizedBox(height: 14),
+                if (isTablet)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: custodyCard),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          children: <Widget>[
+                            pendingCard,
+                            const SizedBox(height: 14),
+                            disconnectionCard,
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                else ...<Widget>[
+                  custodyCard,
+                  const SizedBox(height: 14),
+                  pendingCard,
+                  const SizedBox(height: 14),
+                  disconnectionCard,
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExecutiveSummaryStrip(AdminDashboardSnapshot dashboard) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: SectionCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('إجمالي العُهد المعلقة', style: AppTypography.caption),
+                const SizedBox(height: 4),
+                RialAmountText(
+                  amount: dashboard.totalUnsettledCustodyAmount,
+                  style: AppTypography.amountMedium,
+                  useSemanticColor: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SectionCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('طلبات الإلغاء', style: AppTypography.caption),
+                const SizedBox(height: 4),
+                Text(
+                  '${dashboard.pendingCancellations.length}',
+                  style: AppTypography.amountMedium.copyWith(
+                    color: dashboard.pendingCancellations.isEmpty
+                        ? AppColors.primaryNavy
+                        : AppColors.warning,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: SectionCard(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('مستحقو الفصل', style: AppTypography.caption),
+                const SizedBox(height: 4),
+                Text(
+                  '${dashboard.disconnectionList.length}',
+                  style: AppTypography.amountMedium.copyWith(
+                    color: dashboard.disconnectionList.isEmpty
+                        ? AppColors.primaryNavy
+                        : AppColors.danger,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmployeeCustodySection(AdminDashboardSnapshot dashboard) {
+    return SectionCard(
+      title: 'عُهد الموظفين والمزامنة',
+      child: dashboard.employeeCustodies.isEmpty
+          ? const Text('لا يوجد موظفون مسجلون حالياً.', style: AppTypography.bodySecondary)
+          : ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: dashboard.employeeCustodies.length,
+              separatorBuilder: (_, _) => const Divider(height: 20),
+              itemBuilder: (BuildContext context, int index) {
+                final EmployeeCustodySummary emp = dashboard.employeeCustodies[index];
+                final (String syncLabel, Color syncFg, Color syncBg) = _syncBadge(emp);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(emp.fullName, style: AppTypography.fieldLabel),
+                              Text(emp.phone, style: AppTypography.numericSmall),
+                            ],
+                          ),
+                        ),
+                        _badge(syncLabel, syncFg, syncBg),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'السندات: ${emp.unsettledReceiptsCount}  •  معلق إلغاء: ${emp.pendingCancellationsCount}',
+                            style: AppTypography.numericSmall,
+                          ),
+                        ),
+                        RialAmountText(
+                          amount: emp.unsettledCustodyAmount,
+                          useSemanticColor: false,
+                        ),
+                      ],
+                    ),
+                    if (emp.unsettledCustodyAmount > 0) ...<Widget>[
+                      const SizedBox(height: 10),
+                      FieldActionButton(
+                        label: 'تصفية العهدة',
+                        variant: FieldButtonVariant.secondary,
+                        onPressed: () => _confirmSettleCustody(emp),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _buildPendingCancellationsSection(AdminDashboardSnapshot dashboard) {
+    return SectionCard(
+      title: 'طلبات إلغاء السندات المعلقة',
+      child: dashboard.pendingCancellations.isEmpty
+          ? const Text('لا توجد طلبات إلغاء معلقة.', style: AppTypography.bodySecondary)
+          : ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: dashboard.pendingCancellations.length,
+              separatorBuilder: (_, _) => const Divider(height: 20),
+              itemBuilder: (BuildContext context, int index) {
+                final PendingCancellationItem item = dashboard.pendingCancellations[index];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'سند: ${item.localReceiptCode}',
+                            style: AppTypography.fieldLabel,
+                          ),
+                        ),
+                        RialAmountText(amount: item.amountPaid, useSemanticColor: false),
+                      ],
+                    ),
+                    if (item.cancellationReason != null &&
+                        item.cancellationReason!.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        'السبب: ${item.cancellationReason}',
+                        style: AppTypography.bodySecondary,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    FieldActionButton(
+                      label: 'اعتماد الإلغاء',
+                      variant: FieldButtonVariant.danger,
+                      onPressed: () => _confirmApproveCancellation(item),
+                    ),
+                  ],
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _buildDisconnectionListSection(AdminDashboardSnapshot dashboard) {
+    return SectionCard(
+      title: 'كشف الفصل المستحق',
+      child: dashboard.disconnectionList.isEmpty
+          ? const Text('لا يوجد مشتركون مستحقون للفصل حالياً.', style: AppTypography.bodySecondary)
+          : ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: dashboard.disconnectionList.length,
+              separatorBuilder: (_, _) => const Divider(height: 16),
+              itemBuilder: (BuildContext context, int index) {
+                final DisconnectionCandidateItem item = dashboard.disconnectionList[index];
+                return InkWell(
+                  onTap: widget.onOpenSubscriberLedger == null
+                      ? null
+                      : () => widget.onOpenSubscriberLedger!(item.subscriberId),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(item.fullName, style: AppTypography.fieldLabel),
+                          ),
+                          RialAmountText(amount: item.cachedBalance),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              'عداد: ${item.meterNumber}  •  تأخير: ${item.unpaidOverdueWeeks} أسابيع',
+                              style: AppTypography.numericSmall,
+                            ),
+                          ),
+                          _badge(
+                            item.triggerBadgeLabel,
+                            AppColors.danger,
+                            AppColors.dangerTint,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  (String, Color, Color) _syncBadge(EmployeeCustodySummary emp) {
+    if (!emp.isActive) {
+      return ('موقوف', AppColors.danger, AppColors.dangerTint);
+    }
+    if (emp.lastSyncAtUtc == null) {
+      return ('لم يزامن بعد', AppColors.warning, AppColors.warningTint);
+    }
+    final Duration age = DateTime.now().toUtc().difference(emp.lastSyncAtUtc!);
+    if (age.inHours >= 6) {
+      return ('تأخر مزامنة (${age.inHours} س)', AppColors.warning, AppColors.warningTint);
+    }
+    return ('متزامن', AppColors.success, AppColors.successTint);
+  }
+
+  Widget _badge(String text, Color fg, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          border: Border.all(color: fg.withValues(alpha: 0.4)),
+        ),
+        child: Text(
+          text,
+          style: AppTypography.caption.copyWith(color: fg, fontWeight: FontWeight.w700),
+        ),
+      );
+}

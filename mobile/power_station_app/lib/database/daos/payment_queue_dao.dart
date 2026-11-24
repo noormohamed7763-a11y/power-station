@@ -120,6 +120,37 @@ final class PaymentQueueDao extends DatabaseAccessor<AppDatabase> with _$Payment
             ..orderBy([(t) => OrderingTerm.asc(t.collectedAtUtc)]))
           .get();
 
+  Future<List<LocalPaymentsQueueData>> getReceiptsByCollector(int collectorUserId) =>
+      (select(localPaymentsQueue)
+            ..where((t) => t.collectedByUserId.equals(collectorUserId))
+            ..orderBy([(t) => OrderingTerm.desc(t.collectedAtUtc)]))
+          .get();
+
+  /// Marks a local payment as PendingCancellation with a mandatory Arabic reason.
+  /// Per AGENTS.md Section 6.5: amount REMAINS in employee custody until Admin approves.
+  Future<void> markPendingCancellationLocally(String clientReceiptUuid) =>
+      transaction(() async {
+        final LocalPaymentsQueueData existing = await (select(localPaymentsQueue)
+              ..where((t) => t.clientReceiptUuid.equals(clientReceiptUuid)))
+            .getSingle();
+
+        if (existing.status != PaymentStatus.active.code) {
+          throw StateError('يمكن طلب الإلغاء للسندات النشطة فقط.');
+        }
+
+        await (update(localPaymentsQueue)
+              ..where((t) => t.clientReceiptUuid.equals(clientReceiptUuid)))
+            .write(
+          LocalPaymentsQueueCompanion(
+            status: Value(PaymentStatus.pendingCancellation.code),
+          ),
+        );
+
+        await (update(localSessionConfigs)..where((t) => t.id.equals(1))).write(
+          const LocalSessionConfigsCompanion(hasPendingChanges: Value(true)),
+        );
+      });
+
   Future<void> markSynced(List<String> acknowledgedUuids) async {
     if (acknowledgedUuids.isEmpty) {
       return;

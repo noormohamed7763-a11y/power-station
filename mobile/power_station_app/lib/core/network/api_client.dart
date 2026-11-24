@@ -18,6 +18,26 @@ abstract interface class PowerStationApiClient {
   Future<AppResult<Map<String, Object?>>> pushSync(Map<String, Object?> payload);
 
   Future<AppResult<Map<String, Object?>>> pullSync({DateTime? sinceUtc});
+
+  Future<AppResult<Object?>> getJson(
+    String path, {
+    Map<String, Object?>? queryParameters,
+  });
+
+  Future<AppResult<Object?>> postJson(
+    String path, {
+    Map<String, Object?>? body,
+  });
+
+  Future<AppResult<Object?>> putJson(
+    String path, {
+    required Map<String, Object?> body,
+  });
+
+  Future<AppResult<Object?>> patchJson(
+    String path, {
+    required Map<String, Object?> body,
+  });
 }
 
 final class DioApiClient implements PowerStationApiClient {
@@ -124,6 +144,120 @@ final class DioApiClient implements PowerStationApiClient {
           options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
         ),
       );
+
+  @override
+  Future<AppResult<Object?>> getJson(
+    String path, {
+    Map<String, Object?>? queryParameters,
+  }) =>
+      _executeAuthenticatedRaw(
+        (String token) => _dio.get<Object?>(
+          path,
+          queryParameters: queryParameters,
+          options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
+        ),
+      );
+
+  @override
+  Future<AppResult<Object?>> postJson(
+    String path, {
+    Map<String, Object?>? body,
+  }) =>
+      _executeAuthenticatedRaw(
+        (String token) => _dio.post<Object?>(
+          path,
+          data: body,
+          options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
+        ),
+      );
+
+  @override
+  Future<AppResult<Object?>> putJson(
+    String path, {
+    required Map<String, Object?> body,
+  }) =>
+      _executeAuthenticatedRaw(
+        (String token) => _dio.put<Object?>(
+          path,
+          data: body,
+          options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
+        ),
+      );
+
+  @override
+  Future<AppResult<Object?>> patchJson(
+    String path, {
+    required Map<String, Object?> body,
+  }) =>
+      _executeAuthenticatedRaw(
+        (String token) => _dio.patch<Object?>(
+          path,
+          data: body,
+          options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
+        ),
+      );
+
+  Future<AppResult<Object?>> _executeAuthenticatedRaw(
+    Future<Response<Object?>> Function(String accessToken) request,
+  ) async {
+    final StoredTokens? tokens = await _tokenStorage.readTokens();
+    if (tokens == null) {
+      return const AppFailure<Object?>(
+        code: 'INVALID_CREDENTIALS',
+        message: 'يرجى تسجيل الدخول للمتابعة.',
+        statusCode: 401,
+      );
+    }
+
+    Future<AppResult<Object?>> runOnce(String token) async {
+      try {
+        final Response<Object?> response = await request(token);
+        return ApiEnvelopeParser.parse<Object?>(
+          response.data,
+          (Object? raw) => raw,
+          statusCode: response.statusCode,
+        );
+      } on DioException catch (ex) {
+        final Response<Object?>? errResp = ex.response;
+        if (errResp != null && errResp.data is Map<String, Object?>) {
+          return ApiEnvelopeParser.parse<Object?>(
+            errResp.data,
+            (Object? raw) => raw,
+            statusCode: errResp.statusCode,
+          );
+        }
+        return AppFailure<Object?>(
+          code: 'NETWORK_ERROR',
+          message: 'تعذر الاتصال بالخادم. يرجى التحقق من توفر الإنترنت.',
+          statusCode: errResp?.statusCode,
+        );
+      }
+    }
+
+    final AppResult<Object?> first = await runOnce(tokens.accessToken);
+    if (first is AppFailure<Object?> && first.statusCode == 401) {
+      final refreshed = await refreshToken(refreshToken: tokens.refreshToken);
+      if (refreshed is AppSuccess<Map<String, Object?>>) {
+        final StoredTokens? newTokens = await _tokenStorage.readTokens();
+        if (newTokens != null) {
+          return runOnce(newTokens.accessToken);
+        }
+      } else if (refreshed is AppFailure<Map<String, Object?>>) {
+        return AppFailure<Object?>(
+          code: refreshed.code,
+          message: refreshed.message,
+          statusCode: refreshed.statusCode,
+        );
+      }
+    }
+
+    if (first is AppFailure<Object?> && first.isUserInactive) {
+      await _tokenStorage.clearTokens();
+      _onAccountDeactivated?.call();
+    }
+
+    return first;
+  }
 
   Future<AppResult<Map<String, Object?>>> _executeAuthenticated(
     Future<Response<Object?>> Function(String accessToken) request,

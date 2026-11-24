@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:power_station_app/core/errors/app_result.dart';
 import 'package:power_station_app/core/network/api_client.dart';
+import 'package:power_station_app/core/providers/app_providers.dart';
 import 'package:power_station_app/core/security/secure_token_storage.dart';
+import 'package:power_station_app/features/admin_dashboard/data/admin_repository.dart';
+import 'package:power_station_app/features/admin_dashboard/domain/admin_dashboard_models.dart';
 import 'package:power_station_app/features/auth/data/auth_repository.dart';
 import 'package:power_station_app/features/auth/presentation/auth_controller.dart';
 import 'package:power_station_app/main.dart';
@@ -15,14 +18,26 @@ final class MockApiClient extends Mock implements PowerStationApiClient {}
 
 final class MockTokenStorage extends Mock implements TokenStorage {}
 
+final class MockAdminDataSource extends Mock implements AdminDataSource {}
+
 void main() {
   late MockApiClient mockApiClient;
   late MockTokenStorage mockTokenStorage;
+  late MockAdminDataSource mockAdminDataSource;
 
   setUp(() {
     mockApiClient = MockApiClient();
     mockTokenStorage = MockTokenStorage();
+    mockAdminDataSource = MockAdminDataSource();
     when(() => mockTokenStorage.clearTokens()).thenAnswer((_) async {});
+    when(() => mockAdminDataSource.fetchDashboard()).thenAnswer(
+      (_) async => AppSuccess<AdminDashboardSnapshot>(
+        AdminDashboardSnapshot(
+          totalUnsettledCustodyAmount: 0,
+          employeeCustodies: const <EmployeeCustodySummary>[],
+        ),
+      ),
+    );
   });
 
   Widget buildApp() => ProviderScope(
@@ -30,6 +45,7 @@ void main() {
           authRepositoryProvider.overrideWithValue(
             AuthRepository(apiClient: mockApiClient, tokenStorage: mockTokenStorage),
           ),
+          adminRepositoryProvider.overrideWithValue(mockAdminDataSource),
         ],
         child: const PowerStationApp(),
       );

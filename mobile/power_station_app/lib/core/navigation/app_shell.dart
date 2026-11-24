@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/admin_dashboard/presentation/admin_dashboard_screen.dart';
+import '../../features/admin_dashboard/presentation/admin_settings_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
+import '../../features/collection/presentation/collection_controller.dart';
+import '../../features/collection/presentation/quick_collection_screen.dart';
+import '../../features/custody/presentation/custody_controller.dart';
+import '../../features/custody/presentation/employee_custody_screen.dart';
+import '../../features/field_reading/presentation/field_reading_screen.dart';
+import '../../features/subscribers/presentation/subscribers_controller.dart';
+import '../../features/subscribers/presentation/subscribers_screen.dart';
+import '../../sync/offline_guardrail.dart';
 import '../constants/domain_enums.dart';
+import '../providers/app_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
-import '../widgets/section_card.dart';
 import '../widgets/sync_status_banner.dart';
 
 final class _ShellTab {
@@ -13,31 +23,28 @@ final class _ShellTab {
     required this.label,
     required this.icon,
     required this.selectedIcon,
-    required this.description,
   });
 
   final String label;
   final IconData icon;
   final IconData selectedIcon;
-  final String description;
 }
 
-/// Role-based responsive application shell:
+/// Role-based responsive application shell (ZERO placeholder screens):
 /// - Employee (3 tabs): التحصيل السريع, النزول الميداني, عهدتي والمزامنة
 /// - Admin (4 tabs): لوحة المتابعة, التحصيل والقراءات, المشتركون, الإدارة
-/// Renders NavigationBar on phones (`< 600dp`) and NavigationRail on office tablets (`>= 600dp`).
 final class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.user,
-    this.syncStatus = SyncBannerStatus.synced,
-    this.pendingSyncCount = 0,
+    this.syncStatus,
+    this.pendingSyncCount,
     this.onSyncNow,
   });
 
   final AuthSessionUser user;
-  final SyncBannerStatus syncStatus;
-  final int pendingSyncCount;
+  final SyncBannerStatus? syncStatus;
+  final int? pendingSyncCount;
   final VoidCallback? onSyncNow;
 
   @override
@@ -46,25 +53,26 @@ final class AppShell extends ConsumerStatefulWidget {
 
 final class _AppShellState extends ConsumerState<AppShell> {
   int _selectedIndex = 0;
+  bool _adminShowFieldReading = false;
+  bool _isSyncing = false;
+  SyncBannerStatus _liveStatus = SyncBannerStatus.synced;
+  int _livePendingCount = 0;
 
   static const List<_ShellTab> _employeeTabs = <_ShellTab>[
     _ShellTab(
       label: 'التحصيل السريع',
       icon: Icons.payments_outlined,
       selectedIcon: Icons.payments,
-      description: 'البحث الفوري عن المشتركين وتحصيل السندات النقدية وطباعتها حرارياً.',
     ),
     _ShellTab(
       label: 'النزول الميداني',
       icon: Icons.electric_meter_outlined,
       selectedIcon: Icons.electric_meter,
-      description: 'قراءة العدادات حسب مسار الحارة وحساب الفواتير محلياً بدون إنترنت.',
     ),
     _ShellTab(
       label: 'عهدتي والمزامنة',
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
-      description: 'ملخص العهدة النقدية الشخصية وسجل السندات وحالة المزامنة.',
     ),
   ];
 
@@ -73,33 +81,166 @@ final class _AppShellState extends ConsumerState<AppShell> {
       label: 'لوحة المتابعة',
       icon: Icons.dashboard_outlined,
       selectedIcon: Icons.dashboard,
-      description: 'متابعة عهد الموظفين الحية، طلبات الإلغاء، وكشف الفصل التلقائي.',
     ),
     _ShellTab(
       label: 'التحصيل والقراءات',
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
-      description: 'التحصيل المكتبي وتسجيل القراءات والرسوم الإضافية.',
     ),
     _ShellTab(
       label: 'المشتركون',
       icon: Icons.people_outline,
       selectedIcon: Icons.people,
-      description: 'إدارة بيانات المشتركين، كشوفات الحساب، وخطط الاشتراك.',
     ),
     _ShellTab(
       label: 'الإدارة',
       icon: Icons.admin_panel_settings_outlined,
       selectedIcon: Icons.admin_panel_settings,
-      description: 'إدارة الموظفين، التسعيرة الأسبوعية، دورات الفوترة، وإعدادات المحطة.',
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(_refreshBannerState);
+  }
 
   List<_ShellTab> get _tabs =>
       widget.user.role == UserRole.admin ? _adminTabs : _employeeTabs;
 
+  Future<void> _refreshBannerState() async {
+    final db = ref.read(appDatabaseProvider);
+    final int pendingReadings = (await db.readingQueueDao.getPendingReadings()).length;
+    final int pendingPayments = (await db.paymentQueueDao.getPendingPayments()).length;
+    final int totalPending = pendingReadings + pendingPayments;
+
+    final OfflineGuardrailDecision guardrail =
+        await ref.read(collectionRepositoryProvider).evaluateCollectionEligibility();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _livePendingCount = totalPending;
+      if (_isSyncing) {
+        _liveStatus = SyncBannerStatus.syncing;
+      } else if (!guardrail.canCollectCash &&
+          (guardrail.isCashCapExceeded || guardrail.isHoursCapExceeded || guardrail.isClockTampered)) {
+        _liveStatus = SyncBannerStatus.capReached;
+      } else if (totalPending > 0) {
+        _liveStatus = SyncBannerStatus.pending;
+      } else {
+        _liveStatus = SyncBannerStatus.synced;
+      }
+    });
+  }
+
+  Future<void> _triggerManualSync() async {
+    if (widget.onSyncNow != null) {
+      widget.onSyncNow!();
+      return;
+    }
+
+    setState(() {
+      _isSyncing = true;
+      _liveStatus = SyncBannerStatus.syncing;
+    });
+
+    try {
+      await ref.read(syncEngineProvider).syncIfNeeded(force: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+        ref.read(syncStateVersionProvider.notifier).state++;
+        await _refreshBannerState();
+        if (widget.user.role == UserRole.employee) {
+          await ref.read(custodyControllerProvider.notifier).loadCustody(widget.user.userId);
+        }
+      }
+    }
+  }
+
+  Future<void> _navigateToStreetCollection(
+    int subscriberId,
+    StreetReadingSnapshot snapshot,
+  ) async {
+    await ref.read(collectionControllerProvider.notifier).selectSubscriberById(
+          subscriberId,
+          readingSnapshot: snapshot,
+        );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      if (widget.user.role == UserRole.admin) {
+        _selectedIndex = 1;
+        _adminShowFieldReading = false;
+      } else {
+        _selectedIndex = 0;
+      }
+    });
+  }
+
+  Future<void> _openSubscriberLedgerFromDashboard(int subscriberId) async {
+    await ref.read(subscribersControllerProvider.notifier).selectSubscriberById(subscriberId);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _selectedIndex = 2);
+  }
+
+  Widget _buildTabBody(int safeIndex) {
+    // Strict Role Isolation: Employee role can NEVER access Admin screens
+    if (widget.user.role != UserRole.admin) {
+      return switch (safeIndex) {
+        0 => QuickCollectionScreen(onSyncRequested: _triggerManualSync),
+        1 => FieldReadingScreen(onCollectImmediately: _navigateToStreetCollection),
+        2 => EmployeeCustodyScreen(employeeUserId: widget.user.userId),
+        _ => QuickCollectionScreen(onSyncRequested: _triggerManualSync),
+      };
+    }
+
+    return switch (safeIndex) {
+      0 => AdminDashboardScreen(onOpenSubscriberLedger: _openSubscriberLedgerFromDashboard),
+      1 => Column(
+          children: <Widget>[
+            Container(
+              color: AppColors.surface,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: SegmentedButton<bool>(
+                segments: const <ButtonSegment<bool>>[
+                  ButtonSegment<bool>(value: false, label: Text('التحصيل السريع')),
+                  ButtonSegment<bool>(value: true, label: Text('النزول الميداني')),
+                ],
+                selected: <bool>{_adminShowFieldReading},
+                onSelectionChanged: (Set<bool> selection) {
+                  setState(() => _adminShowFieldReading = selection.first);
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _adminShowFieldReading
+                  ? FieldReadingScreen(onCollectImmediately: _navigateToStreetCollection)
+                  : QuickCollectionScreen(onSyncRequested: _triggerManualSync),
+            ),
+          ],
+        ),
+      2 => const SubscribersScreen(isAdmin: true),
+      3 => const AdminSettingsScreen(),
+      _ => AdminDashboardScreen(onOpenSubscriberLedger: _openSubscriberLedgerFromDashboard),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(syncStateVersionProvider, (_, _) {
+      _refreshBannerState();
+    });
+
     final List<_ShellTab> tabs = _tabs;
     final int safeIndex = _selectedIndex >= tabs.length ? 0 : _selectedIndex;
     final _ShellTab currentTab = tabs[safeIndex];
@@ -111,36 +252,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
         final Widget bodyContent = Column(
           children: <Widget>[
             SyncStatusBanner(
-              status: widget.syncStatus,
-              pendingCount: widget.pendingSyncCount,
-              onSyncNow: widget.onSyncNow ?? () {},
+              status: widget.syncStatus ?? _liveStatus,
+              pendingCount: widget.pendingSyncCount ?? _livePendingCount,
+              onSyncNow: _triggerManualSync,
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: SectionCard(
-                      title: currentTab.label,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Text(currentTab.description, style: AppTypography.body),
-                          const SizedBox(height: 12),
-                          Text(
-                            'المستخدم الحالي: ${widget.user.fullName} (${widget.user.role == UserRole.admin ? 'مدير المحطة' : 'موظف تحصيل'})',
-                            style: AppTypography.bodySecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            Expanded(child: _buildTabBody(safeIndex)),
           ],
         );
 
