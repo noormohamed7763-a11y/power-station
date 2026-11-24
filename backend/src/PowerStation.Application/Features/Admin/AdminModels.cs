@@ -1,3 +1,4 @@
+using PowerStation.Application.Features.Sms;
 using PowerStation.Domain.Enums;
 
 namespace PowerStation.Application.Features.Admin;
@@ -116,4 +117,5 @@ public sealed record AdminDashboardDto(
     IReadOnlyList<EmployeeCustodySummaryDto> EmployeeCustodies,
     IReadOnlyList<PendingCancellationDto> PendingCancellations,
     IReadOnlyList<DisconnectionCandidateDto> DisconnectionList,
-    FieldAlertsDto? FieldAlerts = null);
+    FieldAlertsDto? FieldAlerts = null,
+    SmsStatusSummaryDto? SmsStatus = null);

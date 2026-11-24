@@ -2,6 +2,7 @@ using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Models;
 using PowerStation.Application.Common.Utilities;
 using PowerStation.Application.Features.Billing;
+using PowerStation.Application.Features.Sms;
 using PowerStation.Application.Tariffs;
 using PowerStation.Domain.Entities;
 using PowerStation.Domain.Enums;
@@ -27,6 +28,8 @@ public sealed class SyncPushHandler
     private readonly ILedgerRepository _ledgerRepository;
     private readonly ITariffCalculatorResolver _tariffResolver;
     private readonly ConsumptionAnomalyDetector _anomalyDetector;
+    private readonly ISmsOutboxRepository? _smsOutboxRepository;
+    private readonly SmsTemplateBuilder _smsTemplateBuilder;
 
     public SyncPushHandler(
         ICurrentTenantProvider tenantProvider,
@@ -44,7 +47,9 @@ public sealed class SyncPushHandler
         IPaymentRepository paymentRepository,
         ILedgerRepository ledgerRepository,
         ITariffCalculatorResolver tariffResolver,
-        ConsumptionAnomalyDetector anomalyDetector)
+        ConsumptionAnomalyDetector anomalyDetector,
+        ISmsOutboxRepository? smsOutboxRepository = null,
+        SmsTemplateBuilder? smsTemplateBuilder = null)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
@@ -62,6 +67,8 @@ public sealed class SyncPushHandler
         _ledgerRepository = ledgerRepository;
         _tariffResolver = tariffResolver;
         _anomalyDetector = anomalyDetector;
+        _smsOutboxRepository = smsOutboxRepository;
+        _smsTemplateBuilder = smsTemplateBuilder ?? new SmsTemplateBuilder();
     }
 
     public async Task<Result<SyncPushResult>> HandleAsync(SyncPushCommand command, CancellationToken ct = default)
@@ -271,6 +278,28 @@ public sealed class SyncPushHandler
             now);
 
         await _phoneHistoryRepository.AddAsync(history, ct);
+
+        if (_smsOutboxRepository is not null)
+        {
+            await _smsOutboxRepository.ReroutePendingRecipientPhoneAsync(
+                station.Id,
+                subscriber.Id,
+                normalizedPhone,
+                ct);
+
+            if (station.IsSmsEnabled)
+            {
+                await EnqueuePhoneChangeSmsAlertsAsync(
+                    station,
+                    subscriber,
+                    oldPhone,
+                    normalizedPhone,
+                    item.ClientUuid,
+                    now,
+                    ct);
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync(ct);
 
         acknowledgedPhoneUpdates.Add(item.ClientUuid);
@@ -493,6 +522,31 @@ public sealed class SyncPushHandler
                 now);
 
             await _ledgerRepository.AddAsync(ledgerEntry, ct);
+
+            if (_smsOutboxRepository is not null &&
+                station.IsSmsEnabled &&
+                YemeniDataNormalizer.IsValidYemeniPhone(subscriber.Phone))
+            {
+                string invRefKey = $"inv:{reading.ClientUuid}";
+                if (!await _smsOutboxRepository.ExistsByReferenceKeyAsync(station.Id, invRefKey, ct))
+                {
+                    var sms = SmsOutboxMessage.Create(
+                        station.Id,
+                        subscriber.Id,
+                        YemeniDataNormalizer.NormalizeYemeniPhone(subscriber.Phone),
+                        _smsTemplateBuilder.BuildWeeklyInvoice(
+                            station.Name,
+                            cycle.CycleName,
+                            reading.Consumption,
+                            invoice.TotalInvoiceAmount,
+                            subscriber.CachedBalance),
+                        SmsMessageType.WeeklyInvoice,
+                        SmsPriority.Normal,
+                        invRefKey,
+                        now);
+                    await _smsOutboxRepository.AddAsync(sms, ct);
+                }
+            }
         }
 
         if (reading.ReadingStatus == ReadingStatus.Normal)
@@ -548,7 +602,80 @@ public sealed class SyncPushHandler
             now);
 
         await _ledgerRepository.AddAsync(ledgerEntry, ct);
+
+        if (_smsOutboxRepository is not null &&
+            station.IsSmsEnabled &&
+            YemeniDataNormalizer.IsValidYemeniPhone(subscriber.Phone))
+        {
+            string payRefKey = $"pay:{payment.ClientReceiptUuid}";
+            if (!await _smsOutboxRepository.ExistsByReferenceKeyAsync(station.Id, payRefKey, ct))
+            {
+                var sms = SmsOutboxMessage.Create(
+                    station.Id,
+                    subscriber.Id,
+                    YemeniDataNormalizer.NormalizeYemeniPhone(subscriber.Phone),
+                    _smsTemplateBuilder.BuildPaymentReceipt(
+                        station.Name,
+                        payment.AmountPaid,
+                        payment.LocalReceiptCode,
+                        subscriber.CachedBalance),
+                    SmsMessageType.PaymentReceipt,
+                    SmsPriority.Critical,
+                    payRefKey,
+                    now);
+                await _smsOutboxRepository.AddAsync(sms, ct);
+            }
+        }
+
         acknowledgedPayments.Add(item.ClientReceiptUuid);
         return null;
+    }
+
+    private async Task EnqueuePhoneChangeSmsAlertsAsync(
+        Station station,
+        Subscriber subscriber,
+        string oldPhone,
+        string normalizedNewPhone,
+        Guid clientUuid,
+        DateTime now,
+        CancellationToken ct)
+    {
+        string newRefKey = $"phone-new:{clientUuid}";
+        if (!await _smsOutboxRepository!.ExistsByReferenceKeyAsync(station.Id, newRefKey, ct))
+        {
+            var confirmMsg = SmsOutboxMessage.Create(
+                station.Id,
+                subscriber.Id,
+                normalizedNewPhone,
+                _smsTemplateBuilder.BuildNewPhoneConfirmation(station.Name, subscriber.MeterNumber, normalizedNewPhone),
+                SmsMessageType.PhoneChangeAlert,
+                SmsPriority.Critical,
+                newRefKey,
+                now);
+            await _smsOutboxRepository.AddAsync(confirmMsg, ct);
+        }
+
+        if (station.SendPhoneChangeAlertToOldNumber &&
+            YemeniDataNormalizer.IsValidYemeniPhone(oldPhone))
+        {
+            string normalizedOld = YemeniDataNormalizer.NormalizeYemeniPhone(oldPhone);
+            if (!string.Equals(normalizedOld, normalizedNewPhone, StringComparison.Ordinal))
+            {
+                string oldRefKey = $"phone-old:{clientUuid}";
+                if (!await _smsOutboxRepository.ExistsByReferenceKeyAsync(station.Id, oldRefKey, ct))
+                {
+                    var alertMsg = SmsOutboxMessage.Create(
+                        station.Id,
+                        subscriber.Id,
+                        normalizedOld,
+                        _smsTemplateBuilder.BuildOldPhoneSecurityAlert(station.Name, subscriber.MeterNumber, normalizedNewPhone),
+                        SmsMessageType.PhoneChangeAlert,
+                        SmsPriority.Critical,
+                        oldRefKey,
+                        now);
+                    await _smsOutboxRepository.AddAsync(alertMsg, ct);
+                }
+            }
+        }
     }
 }

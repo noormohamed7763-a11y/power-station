@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/app_database.dart';
 import '../../features/admin_dashboard/data/admin_repository.dart';
+import '../../features/admin_sms/data/admin_sms_repository.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/collection/data/collection_repository.dart';
 import '../../features/field_reading/data/field_reading_repository.dart';
+import '../../features/subscriber_import/data/import_file_picker.dart';
+import '../../features/subscriber_import/data/subscriber_import_repository.dart';
 import '../../features/subscribers/data/subscribers_repository.dart';
 import '../../sync/offline_guardrail.dart';
 import '../../sync/server_anchored_clock.dart';
@@ -63,6 +66,20 @@ final Provider<ThermalPrinterService> thermalPrinterServiceProvider =
 
 final Provider<AdminDataSource> adminRepositoryProvider = Provider<AdminDataSource>(
   (Ref ref) => AdminRepository(ref.watch(apiClientProvider)),
+);
+
+final Provider<AdminSmsDataSource> adminSmsRepositoryProvider =
+    Provider<AdminSmsDataSource>(
+  (Ref ref) => AdminSmsRepository(ref.watch(apiClientProvider)),
+);
+
+final Provider<ImportFilePicker> importFilePickerProvider = Provider<ImportFilePicker>(
+  (Ref ref) => const PlatformImportFilePicker(),
+);
+
+final Provider<SubscriberImportDataSource> subscriberImportRepositoryProvider =
+    Provider<SubscriberImportDataSource>(
+  (Ref ref) => SubscriberImportRepository(ref.watch(apiClientProvider)),
 );
 
 final Provider<SubscribersRepository> subscribersRepositoryProvider =

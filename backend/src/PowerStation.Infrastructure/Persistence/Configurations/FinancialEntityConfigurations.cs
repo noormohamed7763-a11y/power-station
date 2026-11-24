@@ -113,3 +113,26 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         builder.HasIndex(t => new { t.UserId, t.RevokedAtUtc });
     }
 }
+
+public sealed class SmsOutboxConfiguration : IEntityTypeConfiguration<SmsOutboxMessage>
+{
+    public void Configure(EntityTypeBuilder<SmsOutboxMessage> builder)
+    {
+        builder.ToTable("SmsOutbox");
+        builder.HasKey(m => m.Id);
+
+        builder.Property(m => m.RecipientPhone).HasMaxLength(15).IsUnicode(false).IsRequired();
+        builder.Property(m => m.MessageBody).HasMaxLength(SmsOutboxMessage.MaxMessageBodyLength).IsRequired();
+        builder.Property(m => m.MessageType).HasConversion<byte>().IsRequired();
+        builder.Property(m => m.Priority).HasConversion<byte>().IsRequired();
+        builder.Property(m => m.Status).HasConversion<byte>().IsRequired();
+        builder.Property(m => m.LastError).HasMaxLength(500);
+        builder.Property(m => m.ReferenceKey).HasMaxLength(120).IsUnicode(false);
+
+        builder.HasIndex(m => new { m.StationId, m.Status, m.Priority, m.CreatedAtUtc });
+        builder.HasIndex(m => new { m.StationId, m.SubscriberId, m.Status });
+        builder.HasIndex(m => new { m.StationId, m.ReferenceKey })
+            .IsUnique()
+            .HasFilter("[ReferenceKey] IS NOT NULL");
+    }
+}

@@ -221,6 +221,9 @@ public sealed class LedgerRepository : ILedgerRepository
 
     public Task AddAsync(LedgerEntry entry, CancellationToken ct = default) =>
         _db.LedgerEntries.AddAsync(entry, ct).AsTask();
+
+    public Task AddRangeAsync(IReadOnlyList<LedgerEntry> entries, CancellationToken ct = default) =>
+        _db.LedgerEntries.AddRangeAsync(entries, ct);
 }
 
 public sealed class CashSettlementRepository : ICashSettlementRepository
@@ -231,4 +234,117 @@ public sealed class CashSettlementRepository : ICashSettlementRepository
 
     public Task AddAsync(CashSettlement settlement, CancellationToken ct = default) =>
         _db.CashSettlements.AddAsync(settlement, ct).AsTask();
+}
+
+public sealed class SmsOutboxRepository : ISmsOutboxRepository
+{
+    private readonly AppDbContext _db;
+
+    public SmsOutboxRepository(AppDbContext db) => _db = db;
+
+    public Task<SmsOutboxMessage?> GetByIdAsync(long messageId, CancellationToken ct = default) =>
+        _db.SmsOutbox.FirstOrDefaultAsync(m => m.Id == messageId, ct);
+
+    public Task<bool> ExistsByReferenceKeyAsync(
+        long stationId,
+        string referenceKey,
+        CancellationToken ct = default) =>
+        _db.SmsOutbox.AnyAsync(
+            m => m.StationId == stationId && m.ReferenceKey == referenceKey,
+            ct);
+
+    public async Task<IReadOnlyList<SmsOutboxMessage>> GetClaimableBatchAsync(
+        long stationId,
+        int maxCount,
+        DateTime staleClaimCutoffUtc,
+        CancellationToken ct = default) =>
+        await _db.SmsOutbox
+            .Where(m =>
+                m.StationId == stationId &&
+                (m.Status == SmsStatus.Pending ||
+                 (m.Status == SmsStatus.Claimed &&
+                  m.ClaimedAtUtc != null &&
+                  m.ClaimedAtUtc <= staleClaimCutoffUtc)))
+            .OrderBy(m => m.Priority)
+            .ThenBy(m => m.CreatedAtUtc)
+            .ThenBy(m => m.Id)
+            .Take(maxCount)
+            .ToListAsync(ct);
+
+    public async Task<int> ReroutePendingRecipientPhoneAsync(
+        long stationId,
+        long subscriberId,
+        string normalizedNewPhone,
+        CancellationToken ct = default)
+    {
+        var pendingMessages = await _db.SmsOutbox
+            .Where(m =>
+                m.StationId == stationId &&
+                m.SubscriberId == subscriberId &&
+                m.Status == SmsStatus.Pending)
+            .ToListAsync(ct);
+
+        foreach (var msg in pendingMessages)
+        {
+            msg.UpdateRecipientPhone(normalizedNewPhone);
+        }
+
+        return pendingMessages.Count;
+    }
+
+    public async Task<SmsOutboxStats> GetStatsByStationAsync(
+        long stationId,
+        DateTime startOfUtcDay,
+        CancellationToken ct = default)
+    {
+        var stationQuery = _db.SmsOutbox.AsNoTracking().Where(m => m.StationId == stationId);
+
+        int pending = await stationQuery.CountAsync(m => m.Status == SmsStatus.Pending, ct);
+        int claimed = await stationQuery.CountAsync(m => m.Status == SmsStatus.Claimed, ct);
+        int failed = await stationQuery.CountAsync(m => m.Status == SmsStatus.Failed, ct);
+        int sentToday = await stationQuery.CountAsync(
+            m => m.Status == SmsStatus.Sent && m.SentAtUtc != null && m.SentAtUtc >= startOfUtcDay,
+            ct);
+
+        return new SmsOutboxStats(pending, claimed, failed, sentToday);
+    }
+
+    public async Task<IReadOnlyList<SmsOutboxMessage>> GetRecentByStationAsync(
+        long stationId,
+        SmsStatus? statusFilter,
+        int take,
+        CancellationToken ct = default)
+    {
+        IQueryable<SmsOutboxMessage> query = _db.SmsOutbox
+            .AsNoTracking()
+            .Where(m => m.StationId == stationId);
+
+        if (statusFilter.HasValue)
+        {
+            query = query.Where(m => m.Status == statusFilter.Value);
+        }
+
+        return await query
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> ResetFailedToPendingAsync(long stationId, CancellationToken ct = default)
+    {
+        var failedMessages = await _db.SmsOutbox
+            .Where(m => m.StationId == stationId && m.Status == SmsStatus.Failed)
+            .ToListAsync(ct);
+
+        foreach (var msg in failedMessages)
+        {
+            msg.ResetToPending();
+        }
+
+        return failedMessages.Count;
+    }
+
+    public Task AddAsync(SmsOutboxMessage message, CancellationToken ct = default) =>
+        _db.SmsOutbox.AddAsync(message, ct).AsTask();
 }

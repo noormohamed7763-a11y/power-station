@@ -1,7 +1,9 @@
 using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Models;
 using PowerStation.Application.Common.Utilities;
+using PowerStation.Application.Features.Sms;
 using PowerStation.Domain.Entities;
+using PowerStation.Domain.Enums;
 using PowerStation.Domain.Exceptions;
 
 namespace PowerStation.Application.Features.Subscribers;
@@ -13,19 +15,28 @@ public sealed class UpdateSubscriberPhoneHandler
     private readonly ISubscriberRepository _subscriberRepository;
     private readonly ISubscriberPhoneHistoryRepository _phoneHistoryRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStationRepository? _stationRepository;
+    private readonly ISmsOutboxRepository? _smsOutboxRepository;
+    private readonly SmsTemplateBuilder _smsTemplateBuilder;
 
     public UpdateSubscriberPhoneHandler(
         ICurrentTenantProvider tenantProvider,
         IDateTimeProvider dateTimeProvider,
         ISubscriberRepository subscriberRepository,
         ISubscriberPhoneHistoryRepository phoneHistoryRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IStationRepository? stationRepository = null,
+        ISmsOutboxRepository? smsOutboxRepository = null,
+        SmsTemplateBuilder? smsTemplateBuilder = null)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
         _subscriberRepository = subscriberRepository;
         _phoneHistoryRepository = phoneHistoryRepository;
         _unitOfWork = unitOfWork;
+        _stationRepository = stationRepository;
+        _smsOutboxRepository = smsOutboxRepository;
+        _smsTemplateBuilder = smsTemplateBuilder ?? new SmsTemplateBuilder();
     }
 
     public async Task<Result<UpdateSubscriberPhoneResultDto>> HandleAsync(
@@ -101,6 +112,32 @@ public sealed class UpdateSubscriberPhoneHandler
                     now);
 
                 await _phoneHistoryRepository.AddAsync(historyEntry, ct);
+
+                if (_smsOutboxRepository is not null)
+                {
+                    await _smsOutboxRepository.ReroutePendingRecipientPhoneAsync(
+                        subscriber.StationId,
+                        subscriber.Id,
+                        normalizedPhone,
+                        ct);
+
+                    if (_stationRepository is not null)
+                    {
+                        var station = await _stationRepository.GetByIdAsync(subscriber.StationId, ct);
+                        if (station is { IsSmsEnabled: true })
+                        {
+                            await EnqueuePhoneChangeSmsAlertsAsync(
+                                station,
+                                subscriber,
+                                oldPhone,
+                                normalizedPhone,
+                                resolvedUuid,
+                                now,
+                                ct);
+                        }
+                    }
+                }
+
                 await _unitOfWork.SaveChangesAsync(ct);
             }
 
@@ -174,5 +211,53 @@ public sealed class UpdateSubscriberPhoneHandler
         }
 
         return shared;
+    }
+
+    private async Task EnqueuePhoneChangeSmsAlertsAsync(
+        Station station,
+        Subscriber subscriber,
+        string oldPhone,
+        string normalizedNewPhone,
+        Guid changeUuid,
+        DateTime now,
+        CancellationToken ct)
+    {
+        string newRefKey = $"phone-new:{changeUuid}";
+        if (!await _smsOutboxRepository!.ExistsByReferenceKeyAsync(station.Id, newRefKey, ct))
+        {
+            var confirmMsg = SmsOutboxMessage.Create(
+                station.Id,
+                subscriber.Id,
+                normalizedNewPhone,
+                _smsTemplateBuilder.BuildNewPhoneConfirmation(station.Name, subscriber.MeterNumber, normalizedNewPhone),
+                SmsMessageType.PhoneChangeAlert,
+                SmsPriority.Critical,
+                newRefKey,
+                now);
+            await _smsOutboxRepository.AddAsync(confirmMsg, ct);
+        }
+
+        if (station.SendPhoneChangeAlertToOldNumber &&
+            YemeniDataNormalizer.IsValidYemeniPhone(oldPhone))
+        {
+            string normalizedOld = YemeniDataNormalizer.NormalizeYemeniPhone(oldPhone);
+            if (!string.Equals(normalizedOld, normalizedNewPhone, StringComparison.Ordinal))
+            {
+                string oldRefKey = $"phone-old:{changeUuid}";
+                if (!await _smsOutboxRepository.ExistsByReferenceKeyAsync(station.Id, oldRefKey, ct))
+                {
+                    var alertMsg = SmsOutboxMessage.Create(
+                        station.Id,
+                        subscriber.Id,
+                        normalizedOld,
+                        _smsTemplateBuilder.BuildOldPhoneSecurityAlert(station.Name, subscriber.MeterNumber, normalizedNewPhone),
+                        SmsMessageType.PhoneChangeAlert,
+                        SmsPriority.Critical,
+                        oldRefKey,
+                        now);
+                    await _smsOutboxRepository.AddAsync(alertMsg, ct);
+                }
+            }
+        }
     }
 }

@@ -180,6 +180,36 @@ final class FieldAlertsSnapshot {
       consumptionAnomalies.length + phoneChanges.length + meterReplacements.length;
 }
 
+final class SmsStatusSummary {
+  const SmsStatusSummary({
+    this.isSmsEnabled = false,
+    this.sendPhoneChangeAlertToOldNumber = true,
+    this.hasGatewayApiKey = false,
+    this.isGatewayPaused = false,
+    this.consecutiveFailures = 0,
+    this.pendingCount = 0,
+    this.claimedCount = 0,
+    this.failedCount = 0,
+    this.sentTodayCount = 0,
+    this.lastHeartbeatUtc,
+    this.alertMessageArabic,
+  });
+
+  static const SmsStatusSummary empty = SmsStatusSummary();
+
+  final bool isSmsEnabled;
+  final bool sendPhoneChangeAlertToOldNumber;
+  final bool hasGatewayApiKey;
+  final bool isGatewayPaused;
+  final int consecutiveFailures;
+  final int pendingCount;
+  final int claimedCount;
+  final int failedCount;
+  final int sentTodayCount;
+  final DateTime? lastHeartbeatUtc;
+  final String? alertMessageArabic;
+}
+
 final class AdminDashboardSnapshot {
   AdminDashboardSnapshot({
     required this.totalUnsettledCustodyAmount,
@@ -187,16 +217,19 @@ final class AdminDashboardSnapshot {
     List<PendingCancellationItem> pendingCancellations = const <PendingCancellationItem>[],
     List<DisconnectionCandidateItem> disconnectionList = const <DisconnectionCandidateItem>[],
     FieldAlertsSnapshot? fieldAlerts,
+    SmsStatusSummary? smsStatus,
   })  : employeeCustodies = UnmodifiableListView<EmployeeCustodySummary>(employeeCustodies),
         pendingCancellations = UnmodifiableListView<PendingCancellationItem>(pendingCancellations),
         disconnectionList = UnmodifiableListView<DisconnectionCandidateItem>(disconnectionList),
-        fieldAlerts = fieldAlerts ?? FieldAlertsSnapshot.empty;
+        fieldAlerts = fieldAlerts ?? FieldAlertsSnapshot.empty,
+        smsStatus = smsStatus ?? SmsStatusSummary.empty;
 
   final int totalUnsettledCustodyAmount;
   final UnmodifiableListView<EmployeeCustodySummary> employeeCustodies;
   final UnmodifiableListView<PendingCancellationItem> pendingCancellations;
   final UnmodifiableListView<DisconnectionCandidateItem> disconnectionList;
   final FieldAlertsSnapshot fieldAlerts;
+  final SmsStatusSummary smsStatus;
 }
 
 final class SettlementReceiptSummary {

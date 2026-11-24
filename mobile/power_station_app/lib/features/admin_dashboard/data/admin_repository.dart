@@ -312,6 +312,7 @@ final class AdminRepository implements AdminDataSource {
     }
 
     final FieldAlertsSnapshot fieldAlerts = _parseFieldAlerts(data['fieldAlerts']);
+    final SmsStatusSummary smsStatus = parseSmsStatusSummary(data['smsStatus']);
 
     return AdminDashboardSnapshot(
       totalUnsettledCustodyAmount: _asInt(data['totalUnsettledCustodyAmount']) ?? 0,
@@ -319,6 +320,27 @@ final class AdminRepository implements AdminDataSource {
       pendingCancellations: pending,
       disconnectionList: disconnections,
       fieldAlerts: fieldAlerts,
+      smsStatus: smsStatus,
+    );
+  }
+
+  static SmsStatusSummary parseSmsStatusSummary(Object? raw) {
+    if (raw is! Map<String, Object?>) {
+      return SmsStatusSummary.empty;
+    }
+
+    return SmsStatusSummary(
+      isSmsEnabled: raw['isSmsEnabled'] == true,
+      sendPhoneChangeAlertToOldNumber: raw['sendPhoneChangeAlertToOldNumber'] != false,
+      hasGatewayApiKey: raw['hasGatewayApiKey'] == true,
+      isGatewayPaused: raw['isGatewayPaused'] == true,
+      consecutiveFailures: _asInt(raw['consecutiveFailures']) ?? 0,
+      pendingCount: _asInt(raw['pendingCount']) ?? 0,
+      claimedCount: _asInt(raw['claimedCount']) ?? 0,
+      failedCount: _asInt(raw['failedCount']) ?? 0,
+      sentTodayCount: _asInt(raw['sentTodayCount']) ?? 0,
+      lastHeartbeatUtc: _parseDateTime(raw['lastHeartbeatUtc']),
+      alertMessageArabic: raw['alertMessageArabic'] as String?,
     );
   }
 

@@ -13,7 +13,9 @@ import '../../../core/widgets/field_action_button.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/yemeni_phone_field.dart';
 import '../../../database/app_database.dart';
+import '../../admin_sms/presentation/admin_sms_screen.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../subscriber_import/presentation/subscriber_import_screen.dart';
 import '../domain/admin_dashboard_models.dart';
 import 'admin_dashboard_controller.dart';
 
@@ -606,6 +608,29 @@ final class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen>
                 onPressed: _saveStationSettings,
               ),
               const Divider(height: 28),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.sms_outlined, color: AppColors.primaryNavy),
+                title: const Text('إدارة رسائل SMS وبوابة الإرسال', style: AppTypography.fieldLabel),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminSmsScreen(standaloneScaffold: true),
+                  ),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.upload_file_outlined, color: AppColors.primaryNavy),
+                title: const Text('استيراد المشتركين جماعياً (Excel / CSV)',
+                    style: AppTypography.fieldLabel),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SubscriberImportScreen(standaloneScaffold: true),
+                  ),
+                ),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.print_outlined, color: AppColors.primaryNavy),

@@ -1,10 +1,18 @@
 using PowerStation.Domain.Entities;
+using PowerStation.Domain.Enums;
 
 namespace PowerStation.Application.Common.Interfaces;
+
+public readonly record struct SmsOutboxStats(
+    int PendingCount,
+    int ClaimedCount,
+    int FailedCount,
+    int SentTodayCount);
 
 public interface IStationRepository
 {
     Task<Station?> GetByIdAsync(long stationId, CancellationToken ct = default);
+    Task<Station?> GetBySmsGatewayKeyHashAsync(string apiKeyHash, CancellationToken ct = default);
 }
 
 public interface IUserRepository
@@ -38,6 +46,7 @@ public interface ISubscriberRepository
     Task<IReadOnlyList<Subscriber>> GetUpdatedSinceAsync(long stationId, DateTime? sinceUtc, CancellationToken ct = default);
     Task<IReadOnlyList<Subscriber>> GetAllByStationAsync(long stationId, CancellationToken ct = default);
     Task AddAsync(Subscriber subscriber, CancellationToken ct = default);
+    Task AddRangeAsync(IReadOnlyList<Subscriber> subscribers, CancellationToken ct = default);
 }
 
 public interface IBillingCycleRepository
@@ -98,9 +107,37 @@ public interface ILedgerRepository
         CancellationToken ct = default);
 
     Task AddAsync(LedgerEntry entry, CancellationToken ct = default);
+    Task AddRangeAsync(IReadOnlyList<LedgerEntry> entries, CancellationToken ct = default);
 }
 
 public interface ICashSettlementRepository
 {
     Task AddAsync(CashSettlement settlement, CancellationToken ct = default);
+}
+
+public interface ISmsOutboxRepository
+{
+    Task<SmsOutboxMessage?> GetByIdAsync(long messageId, CancellationToken ct = default);
+    Task<bool> ExistsByReferenceKeyAsync(long stationId, string referenceKey, CancellationToken ct = default);
+    Task<IReadOnlyList<SmsOutboxMessage>> GetClaimableBatchAsync(
+        long stationId,
+        int maxCount,
+        DateTime staleClaimCutoffUtc,
+        CancellationToken ct = default);
+    Task<int> ReroutePendingRecipientPhoneAsync(
+        long stationId,
+        long subscriberId,
+        string normalizedNewPhone,
+        CancellationToken ct = default);
+    Task<SmsOutboxStats> GetStatsByStationAsync(
+        long stationId,
+        DateTime startOfUtcDay,
+        CancellationToken ct = default);
+    Task<IReadOnlyList<SmsOutboxMessage>> GetRecentByStationAsync(
+        long stationId,
+        SmsStatus? statusFilter,
+        int take,
+        CancellationToken ct = default);
+    Task<int> ResetFailedToPendingAsync(long stationId, CancellationToken ct = default);
+    Task AddAsync(SmsOutboxMessage message, CancellationToken ct = default);
 }

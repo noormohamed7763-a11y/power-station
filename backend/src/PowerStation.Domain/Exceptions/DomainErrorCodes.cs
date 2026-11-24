@@ -21,4 +21,6 @@ public static class DomainErrorCodes
     public const string MeterReplacementReasonRequired = "METER_REPLACEMENT_REASON_REQUIRED";
     public const string InvalidMeterReplacement = "INVALID_METER_REPLACEMENT";
     public const string InvalidAnomalyFlag = "INVALID_ANOMALY_FLAG";
+    public const string SmsInvalidStateTransition = "SMS_INVALID_STATE_TRANSITION";
+    public const string SmsMessageTooLong = "SMS_MESSAGE_TOO_LONG";
 }

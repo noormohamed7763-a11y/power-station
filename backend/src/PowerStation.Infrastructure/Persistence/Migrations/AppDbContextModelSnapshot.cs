@@ -397,6 +397,74 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
                     b.ToTable("Payments", (string)null);
                 });
 
+            modelBuilder.Entity("PowerStation.Domain.Entities.SmsOutboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("MessageBody")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.Property<byte>("MessageType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Priority")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("RecipientPhone")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("ReferenceKey")
+                        .HasMaxLength(120)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("StationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long?>("SubscriberId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StationId", "ReferenceKey")
+                        .IsUnique()
+                        .HasFilter("[ReferenceKey] IS NOT NULL");
+
+                    b.HasIndex("StationId", "SubscriberId", "Status");
+
+                    b.HasIndex("StationId", "Status", "Priority", "CreatedAtUtc");
+
+                    b.ToTable("SmsOutbox", (string)null);
+                });
+
             modelBuilder.Entity("PowerStation.Domain.Entities.Station", b =>
                 {
                     b.Property<long>("Id")
@@ -410,6 +478,9 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<int>("ConsecutiveSmsFailures")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -421,6 +492,15 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsSmsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSmsGatewayPaused")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastSmsGatewayHeartbeatUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("LicenseExpiresAt")
                         .HasColumnType("datetime2");
@@ -447,10 +527,22 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("SendPhoneChangeAlertToOldNumber")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SmsGatewayApiKeyHash")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
                     b.Property<long>("WeeklyFixedFee")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SmsGatewayApiKeyHash")
+                        .IsUnique()
+                        .HasFilter("[SmsGatewayApiKeyHash] IS NOT NULL");
 
                     b.ToTable("Stations", (string)null);
                 });

@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/field_action_button.dart';
 import '../../../core/widgets/rial_amount_text.dart';
 import '../../../core/widgets/section_card.dart';
+import '../../admin_sms/presentation/admin_sms_screen.dart';
 import '../domain/admin_dashboard_models.dart';
 import 'admin_dashboard_controller.dart';
 
@@ -16,9 +17,11 @@ final class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({
     super.key,
     this.onOpenSubscriberLedger,
+    this.onOpenSmsManagement,
   });
 
   final ValueChanged<int>? onOpenSubscriberLedger;
+  final VoidCallback? onOpenSmsManagement;
 
   @override
   ConsumerState<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -240,6 +243,54 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
                         color: _feedbackIsError ? AppColors.danger : AppColors.success,
                         fontWeight: FontWeight.w700,
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (dashboard.smsStatus.isGatewayPaused) ...<Widget>[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerTint,
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      border: Border.all(color: AppColors.danger, width: 1),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            dashboard.smsStatus.alertMessageArabic ??
+                                'توقفت بوابة الرسائل بعد 5 محاولات فاشلة متتالية — تحقق من رصيد الباقة أو الشبكة',
+                            style: AppTypography.bodySecondary.copyWith(
+                              color: AppColors.danger,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            side: const BorderSide(color: AppColors.danger),
+                            minimumSize: const Size(0, 38),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          ),
+                          onPressed: () {
+                            if (widget.onOpenSmsManagement != null) {
+                              widget.onOpenSmsManagement!();
+                            } else {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AdminSmsScreen(standaloneScaffold: true),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('فتح إدارة SMS'),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),

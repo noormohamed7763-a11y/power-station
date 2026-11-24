@@ -7,6 +7,7 @@ namespace PowerStation.Domain.Entities;
 public sealed class Station : Entity
 {
     public const int LicenseGracePeriodDays = 7;
+    public const int AutoPauseSmsFailureThreshold = 5;
 
     public string Name { get; private set; } = string.Empty;
     public string Phone { get; private set; } = string.Empty;
@@ -18,6 +19,12 @@ public sealed class Station : Entity
     public int MaxOverdueWeeks { get; private set; }
     public long? MaxOfflineCashLimit { get; private set; }
     public int? MaxOfflineHoursLimit { get; private set; }
+    public bool IsSmsEnabled { get; private set; }
+    public bool SendPhoneChangeAlertToOldNumber { get; private set; } = true;
+    public string? SmsGatewayApiKeyHash { get; private set; }
+    public int ConsecutiveSmsFailures { get; private set; }
+    public bool IsSmsGatewayPaused { get; private set; }
+    public DateTime? LastSmsGatewayHeartbeatUtc { get; private set; }
     public DateTime LicenseExpiresAt { get; private set; }
     public bool IsActive { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -66,6 +73,10 @@ public sealed class Station : Entity
             MaxOverdueWeeks = maxOverdueWeeks,
             MaxOfflineCashLimit = maxOfflineCashLimit,
             MaxOfflineHoursLimit = maxOfflineHoursLimit,
+            IsSmsEnabled = false,
+            SendPhoneChangeAlertToOldNumber = true,
+            ConsecutiveSmsFailures = 0,
+            IsSmsGatewayPaused = false,
             LicenseExpiresAt = licenseExpiresAtUtc,
             IsActive = true,
             CreatedAt = createdAtUtc
@@ -95,6 +106,51 @@ public sealed class Station : Entity
 
         MaxOfflineCashLimit = maxOfflineCashLimit;
         MaxOfflineHoursLimit = maxOfflineHoursLimit;
+    }
+
+    public void ConfigureSmsSettings(bool isSmsEnabled, bool sendPhoneChangeAlertToOldNumber)
+    {
+        IsSmsEnabled = isSmsEnabled;
+        SendPhoneChangeAlertToOldNumber = sendPhoneChangeAlertToOldNumber;
+    }
+
+    public void SetSmsGatewayApiKeyHash(string hash)
+    {
+        if (string.IsNullOrWhiteSpace(hash))
+        {
+            throw new DomainException(DomainErrorCodes.InvalidInput, "تجزئة مفتاح بوابة الرسائل مطلوبة.");
+        }
+
+        SmsGatewayApiKeyHash = hash.Trim();
+    }
+
+    public void RecordSmsSuccess(DateTime utcNow)
+    {
+        ConsecutiveSmsFailures = 0;
+        IsSmsGatewayPaused = false;
+        LastSmsGatewayHeartbeatUtc = utcNow;
+    }
+
+    public void RecordSmsFailure(DateTime utcNow)
+    {
+        ConsecutiveSmsFailures++;
+        LastSmsGatewayHeartbeatUtc = utcNow;
+
+        if (ConsecutiveSmsFailures >= AutoPauseSmsFailureThreshold)
+        {
+            IsSmsGatewayPaused = true;
+        }
+    }
+
+    public void ResumeSmsGateway()
+    {
+        IsSmsGatewayPaused = false;
+        ConsecutiveSmsFailures = 0;
+    }
+
+    public void RecordGatewayHeartbeat(DateTime utcNow)
+    {
+        LastSmsGatewayHeartbeatUtc = utcNow;
     }
 
     public void RenewLicense(DateTime newExpiresAtUtc)

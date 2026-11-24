@@ -12,6 +12,9 @@ public sealed class StationRepository : IStationRepository
 
     public Task<Station?> GetByIdAsync(long stationId, CancellationToken ct = default) =>
         _db.Stations.FirstOrDefaultAsync(s => s.Id == stationId, ct);
+
+    public Task<Station?> GetBySmsGatewayKeyHashAsync(string apiKeyHash, CancellationToken ct = default) =>
+        _db.Stations.FirstOrDefaultAsync(s => s.SmsGatewayApiKeyHash == apiKeyHash, ct);
 }
 
 public sealed class UserRepository : IUserRepository
@@ -146,6 +149,9 @@ public sealed class SubscriberRepository : ISubscriberRepository
 
     public Task AddAsync(Subscriber subscriber, CancellationToken ct = default) =>
         _db.Subscribers.AddAsync(subscriber, ct).AsTask();
+
+    public Task AddRangeAsync(IReadOnlyList<Subscriber> subscribers, CancellationToken ct = default) =>
+        _db.Subscribers.AddRangeAsync(subscribers, ct);
 }
 
 public sealed class BillingCycleRepository : IBillingCycleRepository

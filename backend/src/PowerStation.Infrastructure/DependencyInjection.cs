@@ -36,6 +36,12 @@ public static class DependencyInjection
         services.AddScoped<ICashSettlementRepository, CashSettlementRepository>();
         services.AddScoped<ISubscriberPhoneHistoryRepository, SubscriberPhoneHistoryRepository>();
         services.AddScoped<IMeterReplacementRepository, MeterReplacementRepository>();
+        services.AddScoped<ISmsOutboxRepository, SmsOutboxRepository>();
+
+        // File Import Services (.xlsx & .csv)
+        services.AddSingleton<SubscriberImportFileService>();
+        services.AddSingleton<ISubscriberImportFileParser>(sp => sp.GetRequiredService<SubscriberImportFileService>());
+        services.AddSingleton<ISubscriberImportTemplateGenerator>(sp => sp.GetRequiredService<SubscriberImportFileService>());
 
         // Security & System Services
         var jwtSection = configuration.GetSection(JwtOptions.SectionName);

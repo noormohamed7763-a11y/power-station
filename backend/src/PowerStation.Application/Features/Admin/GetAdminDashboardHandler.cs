@@ -1,5 +1,6 @@
 using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Models;
+using PowerStation.Application.Features.Sms;
 using PowerStation.Domain.Entities;
 using PowerStation.Domain.Enums;
 
@@ -18,6 +19,8 @@ public sealed class GetAdminDashboardHandler
     private readonly IMeterReadingRepository _meterReadingRepository;
     private readonly ISubscriberPhoneHistoryRepository _phoneHistoryRepository;
     private readonly IMeterReplacementRepository _meterReplacementRepository;
+    private readonly ISmsOutboxRepository? _smsOutboxRepository;
+    private readonly IDateTimeProvider? _dateTimeProvider;
 
     public GetAdminDashboardHandler(
         ICurrentTenantProvider tenantProvider,
@@ -28,7 +31,9 @@ public sealed class GetAdminDashboardHandler
         IInvoiceRepository invoiceRepository,
         IMeterReadingRepository meterReadingRepository,
         ISubscriberPhoneHistoryRepository phoneHistoryRepository,
-        IMeterReplacementRepository meterReplacementRepository)
+        IMeterReplacementRepository meterReplacementRepository,
+        ISmsOutboxRepository? smsOutboxRepository = null,
+        IDateTimeProvider? dateTimeProvider = null)
     {
         _tenantProvider = tenantProvider;
         _stationRepository = stationRepository;
@@ -39,6 +44,8 @@ public sealed class GetAdminDashboardHandler
         _meterReadingRepository = meterReadingRepository;
         _phoneHistoryRepository = phoneHistoryRepository;
         _meterReplacementRepository = meterReplacementRepository;
+        _smsOutboxRepository = smsOutboxRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<AdminDashboardDto>> HandleAsync(CancellationToken ct = default)
@@ -200,11 +207,21 @@ public sealed class GetAdminDashboardHandler
 
         var fieldAlerts = new FieldAlertsDto(anomalyAlerts, phoneAlerts, replacementAlerts);
 
+        SmsOutboxStats smsStats = default;
+        if (_smsOutboxRepository is not null)
+        {
+            DateTime startOfDay = (_dateTimeProvider?.UtcNow ?? DateTime.UtcNow).Date;
+            smsStats = await _smsOutboxRepository.GetStatsByStationAsync(station.Id, startOfDay, ct);
+        }
+
+        var smsStatus = ManageSmsOutboxHandler.BuildSummary(station, smsStats);
+
         return Result<AdminDashboardDto>.Success(new AdminDashboardDto(
             totalUnsettledCustody,
             employeeSummaries,
             pendingDtos,
             disconnectionList,
-            fieldAlerts));
+            fieldAlerts,
+            smsStatus));
     }
 }

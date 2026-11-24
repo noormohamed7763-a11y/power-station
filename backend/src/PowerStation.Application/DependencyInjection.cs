@@ -3,7 +3,9 @@ using PowerStation.Application.Features.Admin;
 using PowerStation.Application.Features.Auth;
 using PowerStation.Application.Features.Billing;
 using PowerStation.Application.Features.Custody;
+using PowerStation.Application.Features.Sms;
 using PowerStation.Application.Features.Subscribers;
+using PowerStation.Application.Features.Subscribers.Import;
 using PowerStation.Application.Features.Sync;
 using PowerStation.Application.Tariffs;
 
@@ -24,8 +26,9 @@ public static class DependencyInjection
 
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Billing & Anomaly Detection
+        // Billing, Anomaly Detection & SMS Templates
         services.AddSingleton<ConsumptionAnomalyDetector>();
+        services.AddSingleton<SmsTemplateBuilder>();
 
         // Auth
         services.AddScoped<LoginHandler>();
@@ -40,12 +43,21 @@ public static class DependencyInjection
         services.AddScoped<ApprovePaymentCancellationHandler>();
         services.AddScoped<SettleEmployeeCustodyHandler>();
 
-        // Subscribers
+        // Subscribers & Bulk Import
         services.AddScoped<CreateSubscriberHandler>();
         services.AddScoped<AddExtraFeeHandler>();
         services.AddScoped<GetSubscriberLedgerHandler>();
         services.AddScoped<UpdateSubscriberPhoneHandler>();
         services.AddScoped<ReplaceSubscriberMeterHandler>();
+        services.AddScoped<PreviewSubscriberImportHandler>();
+        services.AddScoped<CommitSubscriberImportHandler>();
+
+        // SMS Outbox & Gateway
+        services.AddScoped<ClaimSmsBatchHandler>();
+        services.AddScoped<AcknowledgeSmsResultHandler>();
+        services.AddScoped<RotateSmsGatewayKeyHandler>();
+        services.AddScoped<EnqueueDisconnectionWarningsHandler>();
+        services.AddScoped<ManageSmsOutboxHandler>();
 
         // Admin
         services.AddScoped<CreateEmployeeHandler>();

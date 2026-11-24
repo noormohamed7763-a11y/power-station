@@ -19,6 +19,11 @@ public sealed class StationConfiguration : IEntityTypeConfiguration<Station>
         builder.Property(s => s.MinimumCharge).HasColumnType("bigint").IsRequired();
         builder.Property(s => s.DisconnectionThreshold).HasColumnType("bigint").IsRequired();
         builder.Property(s => s.MaxOfflineCashLimit).HasColumnType("bigint");
+        builder.Property(s => s.SmsGatewayApiKeyHash).HasMaxLength(128).IsUnicode(false);
+
+        builder.HasIndex(s => s.SmsGatewayApiKeyHash)
+            .IsUnique()
+            .HasFilter("[SmsGatewayApiKeyHash] IS NOT NULL");
     }
 }
 

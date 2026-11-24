@@ -20,7 +20,10 @@ public sealed class ArchitectureTests
             n.Equals("PowerStation.Infrastructure", StringComparison.OrdinalIgnoreCase) ||
             n.Equals("PowerStation.API", StringComparison.OrdinalIgnoreCase) ||
             n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.OrdinalIgnoreCase) ||
-            n.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase));
+            n.StartsWith("Microsoft.AspNetCore", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("ClosedXML", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("DocumentFormat.OpenXml", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("EPPlus", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

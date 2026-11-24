@@ -34,6 +34,7 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<SubscriberPhoneHistory> SubscriberPhoneHistory => Set<SubscriberPhoneHistory>();
     public DbSet<MeterReplacement> MeterReplacements => Set<MeterReplacement>();
+    public DbSet<SmsOutboxMessage> SmsOutbox => Set<SmsOutboxMessage>();
     public DbSet<RefreshTokenRecord> RefreshTokens => Set<RefreshTokenRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

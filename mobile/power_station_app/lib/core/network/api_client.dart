@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../errors/app_result.dart';
@@ -38,6 +40,19 @@ abstract interface class PowerStationApiClient {
     String path, {
     required Map<String, Object?> body,
   });
+
+  Future<AppResult<Object?>> postMultipart(
+    String path, {
+    required String fileField,
+    required String fileName,
+    required Uint8List fileBytes,
+    Map<String, Object?>? queryParameters,
+  });
+
+  Future<AppResult<Uint8List>> getBytes(
+    String path, {
+    Map<String, Object?>? queryParameters,
+  });
 }
 
 final class DioApiClient implements PowerStationApiClient {
@@ -53,7 +68,7 @@ final class DioApiClient implements PowerStationApiClient {
               BaseOptions(
                 baseUrl: baseUrl,
                 connectTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(seconds: 25),
                 headers: const <String, Object?>{
                   'Content-Type': 'application/json',
                   'Accept': 'application/json',
@@ -196,6 +211,88 @@ final class DioApiClient implements PowerStationApiClient {
           options: Options(headers: <String, Object?>{'Authorization': 'Bearer $token'}),
         ),
       );
+
+  @override
+  Future<AppResult<Object?>> postMultipart(
+    String path, {
+    required String fileField,
+    required String fileName,
+    required Uint8List fileBytes,
+    Map<String, Object?>? queryParameters,
+  }) =>
+      _executeAuthenticatedRaw((String token) {
+        final FormData formData = FormData.fromMap(<String, Object?>{
+          fileField: MultipartFile.fromBytes(fileBytes, filename: fileName),
+        });
+
+        return _dio.post<Object?>(
+          path,
+          data: formData,
+          queryParameters: queryParameters,
+          options: Options(
+            contentType: 'multipart/form-data',
+            headers: <String, Object?>{
+              'Authorization': 'Bearer $token',
+              'Accept': 'application/json',
+            },
+          ),
+        );
+      });
+
+  @override
+  Future<AppResult<Uint8List>> getBytes(
+    String path, {
+    Map<String, Object?>? queryParameters,
+  }) async {
+    final StoredTokens? tokens = await _tokenStorage.readTokens();
+    if (tokens == null) {
+      return const AppFailure<Uint8List>(
+        code: 'INVALID_CREDENTIALS',
+        message: 'يرجى تسجيل الدخول للمتابعة.',
+        statusCode: 401,
+      );
+    }
+
+    Future<AppResult<Uint8List>> runOnce(String token) async {
+      try {
+        final Response<List<int>> response = await _dio.get<List<int>>(
+          path,
+          queryParameters: queryParameters,
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: <String, Object?>{'Authorization': 'Bearer $token'},
+          ),
+        );
+        final List<int> rawBytes = response.data ?? const <int>[];
+        return AppSuccess<Uint8List>(Uint8List.fromList(rawBytes));
+      } on DioException catch (ex) {
+        return AppFailure<Uint8List>(
+          code: 'NETWORK_ERROR',
+          message: 'تعذر تنزيل الملف من الخادم.',
+          statusCode: ex.response?.statusCode,
+        );
+      }
+    }
+
+    final AppResult<Uint8List> first = await runOnce(tokens.accessToken);
+    if (first is AppFailure<Uint8List> && first.statusCode == 401) {
+      final refreshed = await refreshToken(refreshToken: tokens.refreshToken);
+      if (refreshed is AppSuccess<Map<String, Object?>>) {
+        final StoredTokens? newTokens = await _tokenStorage.readTokens();
+        if (newTokens != null) {
+          return runOnce(newTokens.accessToken);
+        }
+      } else if (refreshed is AppFailure<Map<String, Object?>>) {
+        return AppFailure<Uint8List>(
+          code: refreshed.code,
+          message: refreshed.message,
+          statusCode: refreshed.statusCode,
+        );
+      }
+    }
+
+    return first;
+  }
 
   Future<AppResult<Object?>> _executeAuthenticatedRaw(
     Future<Response<Object?>> Function(String accessToken) request,

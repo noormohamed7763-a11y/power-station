@@ -94,6 +94,7 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentTenantProvider, HttpContextTenantProvider>();
+        services.AddScoped<GatewayApiKeyAuthFilter>();
 
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
             ?? new JwtOptions();

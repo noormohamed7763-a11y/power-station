@@ -127,3 +127,58 @@ enum ReadingAnomalyType {
         _ => ReadingAnomalyType.none,
       };
 }
+
+enum SmsMessageType {
+  weeklyInvoice(1, 'فاتورة أسبوعية'),
+  paymentReceipt(2, 'سند قبض'),
+  disconnectionWarning(3, 'إنذار فصل'),
+  phoneChangeAlert(4, 'تنبيه تغيير هاتف');
+
+  const SmsMessageType(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static SmsMessageType fromCode(int code) => switch (code) {
+        1 => SmsMessageType.weeklyInvoice,
+        2 => SmsMessageType.paymentReceipt,
+        3 => SmsMessageType.disconnectionWarning,
+        4 => SmsMessageType.phoneChangeAlert,
+        _ => SmsMessageType.weeklyInvoice,
+      };
+}
+
+enum SmsPriority {
+  critical(1, 'حرج'),
+  high(2, 'مرتفع'),
+  normal(3, 'عادي');
+
+  const SmsPriority(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static SmsPriority fromCode(int code) => switch (code) {
+        1 => SmsPriority.critical,
+        2 => SmsPriority.high,
+        3 => SmsPriority.normal,
+        _ => SmsPriority.normal,
+      };
+}
+
+enum SmsStatus {
+  pending(0, 'بانتظار الإرسال'),
+  claimed(1, 'قيد المعالجة'),
+  sent(2, 'مرسلة'),
+  failed(3, 'فاشلة');
+
+  const SmsStatus(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static SmsStatus fromCode(int code) => switch (code) {
+        0 => SmsStatus.pending,
+        1 => SmsStatus.claimed,
+        2 => SmsStatus.sent,
+        3 => SmsStatus.failed,
+        _ => SmsStatus.pending,
+      };
+}

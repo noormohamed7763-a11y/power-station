@@ -13,6 +13,7 @@ import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/yemeni_phone_field.dart';
 import '../../../database/app_database.dart';
 import '../../field_reading/presentation/meter_replacement_dialog.dart';
+import '../../subscriber_import/presentation/subscriber_import_screen.dart';
 import '../data/subscribers_repository.dart';
 import 'subscribers_controller.dart';
 import 'update_subscriber_phone_dialog.dart';
@@ -262,6 +263,22 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              if (widget.isAdmin) ...<Widget>[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SubscriberImportScreen(standaloneScaffold: true),
+                    ),
+                  ),
+                  icon: const Icon(Icons.upload_file_outlined, size: 18),
+                  label: const Text('استيراد Excel'),
+                ),
+                const SizedBox(width: 8),
+              ],
               IconButton.filled(
                 tooltip: 'إضافة مشترك جديد',
                 style: IconButton.styleFrom(
