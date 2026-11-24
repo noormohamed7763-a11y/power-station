@@ -1,0 +1,82 @@
+# ==============================================================================
+# .NET / C# / Visual Studio / Rider
+# ==============================================================================
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+.idea/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.cache
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+TestResults/
+coverage*.xml
+coverage*.json
+*.trx
+*.coverage
+*.coveragexml
+
+# SQL Server / LocalDB files
+*.mdf
+*.ldf
+*.ndf
+*.bak
+*.db
+*.sqlite
+*.sqlite3
+
+# ==============================================================================
+# Flutter / Dart / Android / iOS
+# ==============================================================================
+build/
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+**/generated_plugin_registrant.dart
+**/android/local.properties
+**/android/.gradle/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/key.properties
+*.jks
+*.keystore
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/macos/Flutter/ephemeral/
+
+# ==============================================================================
+# Secrets, Environment & Local Overrides
+# ==============================================================================
+.env
+.env.*
+appsettings.Production.json
+appsettings.Local.json
+appsettings.*.local.json
+secrets.json
+
+# ==============================================================================
+# OS & Editor Noise
+# ==============================================================================
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~

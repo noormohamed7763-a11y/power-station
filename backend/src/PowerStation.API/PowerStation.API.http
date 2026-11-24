@@ -1,0 +1,6 @@
+@PowerStation.API_HostAddress = http://localhost:5120
+
+GET {{PowerStation.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

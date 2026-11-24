@@ -1,0 +1,189 @@
+using PowerStation.Domain.Common;
+using PowerStation.Domain.Enums;
+using PowerStation.Domain.Exceptions;
+
+namespace PowerStation.Domain.Entities;
+
+public sealed class Station : Entity
+{
+    public const int LicenseGracePeriodDays = 7;
+
+    public string Name { get; private set; } = string.Empty;
+    public string Phone { get; private set; } = string.Empty;
+    public string Address { get; private set; } = string.Empty;
+    public long DefaultKwhPrice { get; private set; }
+    public long WeeklyFixedFee { get; private set; }
+    public long MinimumCharge { get; private set; }
+    public long DisconnectionThreshold { get; private set; }
+    public int MaxOverdueWeeks { get; private set; }
+    public long? MaxOfflineCashLimit { get; private set; }
+    public int? MaxOfflineHoursLimit { get; private set; }
+    public DateTime LicenseExpiresAt { get; private set; }
+    public bool IsActive { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+
+    private Station()
+    {
+    }
+
+    public static Station Create(
+        string name,
+        string phone,
+        string address,
+        long defaultKwhPrice,
+        long weeklyFixedFee,
+        long minimumCharge,
+        long disconnectionThreshold,
+        int maxOverdueWeeks,
+        long? maxOfflineCashLimit,
+        int? maxOfflineHoursLimit,
+        DateTime licenseExpiresAtUtc,
+        DateTime createdAtUtc)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException(DomainErrorCodes.InvalidInput, "اسم المحطة مطلوب.");
+        }
+
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            throw new DomainException(DomainErrorCodes.InvalidInput, "رقم هاتف المحطة مطلوب.");
+        }
+
+        ValidateBillingDefaults(defaultKwhPrice, weeklyFixedFee, minimumCharge);
+        ValidateDisconnectionCriteria(disconnectionThreshold, maxOverdueWeeks);
+        ValidateOfflineCaps(maxOfflineCashLimit, maxOfflineHoursLimit);
+
+        return new Station
+        {
+            Name = name.Trim(),
+            Phone = phone.Trim(),
+            Address = address?.Trim() ?? string.Empty,
+            DefaultKwhPrice = defaultKwhPrice,
+            WeeklyFixedFee = weeklyFixedFee,
+            MinimumCharge = minimumCharge,
+            DisconnectionThreshold = disconnectionThreshold,
+            MaxOverdueWeeks = maxOverdueWeeks,
+            MaxOfflineCashLimit = maxOfflineCashLimit,
+            MaxOfflineHoursLimit = maxOfflineHoursLimit,
+            LicenseExpiresAt = licenseExpiresAtUtc,
+            IsActive = true,
+            CreatedAt = createdAtUtc
+        };
+    }
+
+    public void UpdateBillingDefaults(long defaultKwhPrice, long weeklyFixedFee, long minimumCharge)
+    {
+        ValidateBillingDefaults(defaultKwhPrice, weeklyFixedFee, minimumCharge);
+
+        DefaultKwhPrice = defaultKwhPrice;
+        WeeklyFixedFee = weeklyFixedFee;
+        MinimumCharge = minimumCharge;
+    }
+
+    public void ConfigureDisconnectionCriteria(long disconnectionThreshold, int maxOverdueWeeks)
+    {
+        ValidateDisconnectionCriteria(disconnectionThreshold, maxOverdueWeeks);
+
+        DisconnectionThreshold = disconnectionThreshold;
+        MaxOverdueWeeks = maxOverdueWeeks;
+    }
+
+    public void ConfigureOfflineCaps(long? maxOfflineCashLimit, int? maxOfflineHoursLimit)
+    {
+        ValidateOfflineCaps(maxOfflineCashLimit, maxOfflineHoursLimit);
+
+        MaxOfflineCashLimit = maxOfflineCashLimit;
+        MaxOfflineHoursLimit = maxOfflineHoursLimit;
+    }
+
+    public void RenewLicense(DateTime newExpiresAtUtc)
+    {
+        LicenseExpiresAt = newExpiresAtUtc;
+    }
+
+    public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
+
+    public LicenseStatus EvaluateLicense(DateTime utcNow)
+    {
+        if (utcNow <= LicenseExpiresAt)
+        {
+            return LicenseStatus.Valid;
+        }
+
+        if (utcNow <= LicenseExpiresAt.AddDays(LicenseGracePeriodDays))
+        {
+            return LicenseStatus.GracePeriod;
+        }
+
+        return LicenseStatus.Expired;
+    }
+
+    public bool IsLicenseUsable(DateTime utcNow) =>
+        EvaluateLicense(utcNow) != LicenseStatus.Expired;
+
+    public bool ShouldDisconnect(long cachedBalance, int unpaidOverdueWeeks, ServiceStatus serviceStatus)
+    {
+        if (serviceStatus != ServiceStatus.Active)
+        {
+            return false;
+        }
+
+        bool exceedsDebtThreshold = DisconnectionThreshold > 0 && cachedBalance >= DisconnectionThreshold;
+        bool exceedsOverdueWeeks = MaxOverdueWeeks > 0 && unpaidOverdueWeeks >= MaxOverdueWeeks;
+
+        return exceedsDebtThreshold || exceedsOverdueWeeks;
+    }
+
+    public bool IsOfflineCashCapExceeded(long unsyncedCashCollected) =>
+        MaxOfflineCashLimit.HasValue && unsyncedCashCollected >= MaxOfflineCashLimit.Value;
+
+    public bool IsOfflineHoursCapExceeded(double offlineElapsedHours) =>
+        MaxOfflineHoursLimit.HasValue && offlineElapsedHours >= MaxOfflineHoursLimit.Value;
+
+    private static void ValidateBillingDefaults(long defaultKwhPrice, long weeklyFixedFee, long minimumCharge)
+    {
+        if (defaultKwhPrice <= 0)
+        {
+            throw new DomainException(
+                DomainErrorCodes.ZeroOrNegativeAmountNotAllowed,
+                "سعر الكيلووات الافتراضي يجب أن يكون أكبر من صفر.");
+        }
+
+        if (weeklyFixedFee < 0 || minimumCharge < 0)
+        {
+            throw new DomainException(
+                DomainErrorCodes.NegativeAmountNotAllowed,
+                "الرسوم الثابتة والحد الأدنى لا يمكن أن تكون سالبة.");
+        }
+    }
+
+    private static void ValidateDisconnectionCriteria(long disconnectionThreshold, int maxOverdueWeeks)
+    {
+        if (disconnectionThreshold < 0 || maxOverdueWeeks < 0)
+        {
+            throw new DomainException(
+                DomainErrorCodes.NegativeAmountNotAllowed,
+                "معايير الفصل لا يمكن أن تكون سالبة.");
+        }
+    }
+
+    private static void ValidateOfflineCaps(long? maxOfflineCashLimit, int? maxOfflineHoursLimit)
+    {
+        if (maxOfflineCashLimit.HasValue && maxOfflineCashLimit.Value <= 0)
+        {
+            throw new DomainException(
+                DomainErrorCodes.InvalidOfflineCapConfiguration,
+                "الحد الأقصى للتحصيل بدون إنترنت يجب أن يكون أكبر من صفر عند تفعيله.");
+        }
+
+        if (maxOfflineHoursLimit.HasValue && maxOfflineHoursLimit.Value <= 0)
+        {
+            throw new DomainException(
+                DomainErrorCodes.InvalidOfflineCapConfiguration,
+                "الحد الأقصى لساعات العمل بدون إنترنت يجب أن يكون أكبر من صفر عند تفعيله.");
+        }
+    }
+}
