@@ -17,6 +17,12 @@ public sealed record ClaimSmsBatchResultDto(
     bool IsGatewayPaused,
     IReadOnlyList<ClaimedSmsDto> Messages);
 
+public sealed record GatewayPingResultDto(
+    long StationId,
+    string StationName,
+    bool IsSmsEnabled,
+    bool IsGatewayPaused);
+
 public sealed record AcknowledgeSmsCommand(
     long MessageId,
     bool Sent,

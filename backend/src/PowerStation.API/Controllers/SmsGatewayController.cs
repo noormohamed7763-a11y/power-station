@@ -27,6 +27,10 @@ public sealed class SmsGatewayController : ApiControllerBase
         _acknowledgeSmsResultHandler = acknowledgeSmsResultHandler;
     }
 
+    [HttpGet("ping")]
+    public async Task<IActionResult> Ping(CancellationToken ct) =>
+        FromResult(await _claimSmsBatchHandler.PingAsync(ct));
+
     [HttpPost("claim")]
     public async Task<IActionResult> Claim(
         [FromBody] ClaimSmsBatchRequest? request,

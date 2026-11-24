@@ -92,4 +92,25 @@ public sealed class ClaimSmsBatchHandler
             return Result<ClaimSmsBatchResultDto>.Failure(ex.ErrorCode, ex.Message);
         }
     }
+
+    public async Task<Result<GatewayPingResultDto>> PingAsync(CancellationToken ct = default)
+    {
+        DateTime now = _dateTimeProvider.UtcNow;
+        var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
+        if (station is null || !station.IsActive)
+        {
+            return Result<GatewayPingResultDto>.Failure(
+                ApplicationErrorCodes.StationInactive,
+                "المحطة غير نشطة.");
+        }
+
+        station.RecordGatewayHeartbeat(now);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result<GatewayPingResultDto>.Success(new GatewayPingResultDto(
+            station.Id,
+            station.Name,
+            station.IsSmsEnabled,
+            station.IsSmsGatewayPaused));
+    }
 }
