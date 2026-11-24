@@ -135,11 +135,16 @@ PowerStation/
 * **Immutability:** `Freezed` for all domain models and state classes.
 * **Secure Storage:** `flutter_secure_storage` (Android Keystore) for JWT/Refresh tokens. Never store tokens in `SharedPreferences`.
 
-### 5.2 Strict Dart Linting (`analysis_options.yaml`)
+### 5.2 Strict Dart Linting & Dart 3 Craftsmanship (`analysis_options.yaml`)
 * Use `very_good_analysis` (or strict `flutter_lints`) with:
   * `strict-casts: true`
   * `strict-inference: true`
   * `strict-raw-types: true`
+  * `avoid_dynamic_calls`, `prefer_const_constructors`, `prefer_final_locals`, `unawaited_futures`, `cancel_subscriptions`, `always_declare_return_types`, `use_super_parameters`
+* **Modern Dart 3 Type Discipline:**
+  * Mark concrete data, service, DAO, and repository classes `final class` by default.
+  * Use `sealed class` for algebraic results (`AppResult<T>`) and state hierarchies with exhaustive `switch` expressions.
+  * Expose immutable collections (`UnmodifiableListView` / `List.unmodifiable`) on public state; forbid `dynamic` everywhere except isolated JSON decoding helpers.
 * Provide clean reusable Dart extensions in `lib/core/extensions/`:
   * `String.toYemeniPhone()`
   * `String.normalizeArabic()`
