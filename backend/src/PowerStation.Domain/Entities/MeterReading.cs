@@ -15,6 +15,8 @@ public sealed class MeterReading : TenantEntity
     public decimal CurrentReading { get; private set; }
     public decimal Consumption { get; private set; }
     public ReadingStatus ReadingStatus { get; private set; }
+    public ReadingAnomalyType AnomalyType { get; private set; } = ReadingAnomalyType.None;
+    public string? AnomalyNotes { get; private set; }
     public string? Notes { get; private set; }
     public DateTime ReadAtUtc { get; private set; }
     public DateTime SyncedAtUtc { get; private set; }
@@ -109,9 +111,30 @@ public sealed class MeterReading : TenantEntity
             CurrentReading = effectiveCurrentReading,
             Consumption = consumption,
             ReadingStatus = readingStatus,
+            AnomalyType = ReadingAnomalyType.None,
             Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
             ReadAtUtc = readAtUtc,
             SyncedAtUtc = syncedAtUtc
         };
+    }
+
+    public void FlagAnomaly(ReadingAnomalyType anomalyType, string notes)
+    {
+        if (!Enum.IsDefined(anomalyType) || anomalyType == ReadingAnomalyType.None)
+        {
+            throw new DomainException(
+                DomainErrorCodes.InvalidAnomalyFlag,
+                "نوع التنبيه الإحصائي للقراءة غير صالح.");
+        }
+
+        if (string.IsNullOrWhiteSpace(notes))
+        {
+            throw new DomainException(
+                DomainErrorCodes.InvalidAnomalyFlag,
+                "وصف التنبيه الإحصائي للقراءة مطلوب.");
+        }
+
+        AnomalyType = anomalyType;
+        AnomalyNotes = notes.Trim();
     }
 }

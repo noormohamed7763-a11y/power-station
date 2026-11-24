@@ -2,6 +2,7 @@ using FluentAssertions;
 using NSubstitute;
 using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Models;
+using PowerStation.Application.Features.Billing;
 using PowerStation.Application.Features.Sync;
 using PowerStation.Application.Tariffs;
 using PowerStation.Domain.Entities;
@@ -22,9 +23,12 @@ public sealed class SyncPushHandlerTests
     private readonly ISubscriberRepository _subscriberRepo = Substitute.For<ISubscriberRepository>();
     private readonly ISubscriptionPlanRepository _planRepo = Substitute.For<ISubscriptionPlanRepository>();
     private readonly IMeterReadingRepository _readingRepo = Substitute.For<IMeterReadingRepository>();
+    private readonly ISubscriberPhoneHistoryRepository _phoneHistoryRepo = Substitute.For<ISubscriberPhoneHistoryRepository>();
+    private readonly IMeterReplacementRepository _meterReplacementRepo = Substitute.For<IMeterReplacementRepository>();
     private readonly IInvoiceRepository _invoiceRepo = Substitute.For<IInvoiceRepository>();
     private readonly IPaymentRepository _paymentRepo = Substitute.For<IPaymentRepository>();
     private readonly ILedgerRepository _ledgerRepo = Substitute.For<ILedgerRepository>();
+    private readonly ConsumptionAnomalyDetector _anomalyDetector = new();
     private readonly TariffCalculatorResolver _tariffResolver = new(
     [
         new StandardUnifiedKwhCalculator(),
@@ -75,10 +79,13 @@ public sealed class SyncPushHandlerTests
         _subscriberRepo,
         _planRepo,
         _readingRepo,
+        _phoneHistoryRepo,
+        _meterReplacementRepo,
         _invoiceRepo,
         _paymentRepo,
         _ledgerRepo,
-        _tariffResolver);
+        _tariffResolver,
+        _anomalyDetector);
 
     private (Station Station, User User, BillingCycle Cycle, SubscriptionPlan Plan, Subscriber Subscriber) SetupValidGraph(
         DateTime? licenseExpiryUtc = null)

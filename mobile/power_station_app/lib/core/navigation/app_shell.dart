@@ -112,7 +112,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final db = ref.read(appDatabaseProvider);
     final int pendingReadings = (await db.readingQueueDao.getPendingReadings()).length;
     final int pendingPayments = (await db.paymentQueueDao.getPendingPayments()).length;
-    final int totalPending = pendingReadings + pendingPayments;
+    final int pendingPhones = (await db.fieldHardeningDao.getPendingPhoneUpdates()).length;
+    final int pendingReplacements =
+        (await db.fieldHardeningDao.getPendingMeterReplacements()).length;
+    final int totalPending =
+        pendingReadings + pendingPayments + pendingPhones + pendingReplacements;
 
     final OfflineGuardrailDecision guardrail =
         await ref.read(collectionRepositoryProvider).evaluateCollectionEligibility();

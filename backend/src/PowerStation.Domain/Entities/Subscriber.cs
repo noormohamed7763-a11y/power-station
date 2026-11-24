@@ -12,6 +12,8 @@ public sealed class Subscriber : TenantEntity
     public string FullName { get; private set; } = string.Empty;
     public string NormalizedName { get; private set; } = string.Empty;
     public string Phone { get; private set; } = string.Empty;
+    public string? PreviousPhone { get; private set; }
+    public DateTime? PhoneUpdatedAtUtc { get; private set; }
     public string MeterNumber { get; private set; } = string.Empty;
     public decimal LastMeterReading { get; private set; }
     public long CachedBalance { get; private set; }
@@ -181,6 +183,60 @@ public sealed class Subscriber : TenantEntity
         Phone = phone?.Trim() ?? string.Empty;
         ZoneId = zoneId;
         RouteSequence = routeSequence;
+        UpdatedAt = updatedAtUtc;
+    }
+
+    public bool UpdatePhone(
+        string normalizedNewPhone,
+        DateTime changedAtUtc,
+        DateTime? recordUpdatedAtUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedNewPhone))
+        {
+            throw new DomainException(DomainErrorCodes.InvalidInput, "رقم الهاتف الجديد مطلوب.");
+        }
+
+        string trimmedNew = normalizedNewPhone.Trim();
+
+        if (PhoneUpdatedAtUtc.HasValue && changedAtUtc <= PhoneUpdatedAtUtc.Value)
+        {
+            return false;
+        }
+
+        if (string.Equals(Phone, trimmedNew, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(Phone))
+        {
+            PreviousPhone = Phone;
+        }
+
+        Phone = trimmedNew;
+        PhoneUpdatedAtUtc = changedAtUtc;
+        UpdatedAt = recordUpdatedAtUtc ?? changedAtUtc;
+        return true;
+    }
+
+    public void ReplaceMeter(
+        string? newMeterNumber,
+        decimal newMeterInitialReading,
+        DateTime updatedAtUtc)
+    {
+        if (newMeterInitialReading < 0m)
+        {
+            throw new DomainException(
+                DomainErrorCodes.NegativeAmountNotAllowed,
+                "القراءة الافتتاحية للعداد الجديد لا يمكن أن تكون سالبة.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(newMeterNumber))
+        {
+            MeterNumber = newMeterNumber.Trim();
+        }
+
+        LastMeterReading = newMeterInitialReading;
         UpdatedAt = updatedAtUtc;
     }
 

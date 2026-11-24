@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/domain_enums.dart';
 import '../../../core/errors/app_result.dart';
 import '../../../core/extensions/currency_extensions.dart';
 import '../../../core/theme/app_colors.dart';
@@ -26,6 +27,7 @@ final class AdminDashboardScreen extends ConsumerStatefulWidget {
 final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   String? _feedbackBanner;
   bool _feedbackIsError = false;
+  int _selectedAlertsTab = 0;
 
   void _showFeedback(String message, {bool isError = false}) {
     if (!mounted) {
@@ -118,7 +120,8 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
           borderRadius: BorderRadius.circular(10),
           side: const BorderSide(color: AppColors.border),
         ),
-        title: Text('اعتماد إلغاء سند (${item.localReceiptCode})', style: AppTypography.sectionTitle),
+        title: Text('اعتماد إلغاء سند (${item.localReceiptCode})',
+            style: AppTypography.sectionTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,6 +219,7 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
             final Widget custodyCard = _buildEmployeeCustodySection(dashboard);
             final Widget pendingCard = _buildPendingCancellationsSection(dashboard);
             final Widget disconnectionCard = _buildDisconnectionListSection(dashboard);
+            final Widget fieldAlertsCard = _buildFieldAlertsSection(dashboard.fieldAlerts);
 
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -266,6 +270,8 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
                   const SizedBox(height: 14),
                   disconnectionCard,
                 ],
+                const SizedBox(height: 14),
+                fieldAlertsCard,
               ],
             );
           },
@@ -496,6 +502,188 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
                 );
               },
             ),
+    );
+  }
+
+  Widget _buildFieldAlertsSection(FieldAlertsSnapshot alerts) {
+    final List<(int, String)> tabs = <(int, String)>[
+      (0, 'قراءات شاذة ومكررة (${alerts.consumptionAnomalies.length})'),
+      (1, 'تغييرات أرقام الهواتف (${alerts.phoneChanges.length})'),
+      (2, 'عمليات تبديل وتصفير العدادات (${alerts.meterReplacements.length})'),
+    ];
+
+    return SectionCard(
+      title: 'تنبيهات الميدان والرقابة',
+      trailing: _badge(
+        '${alerts.totalCount}',
+        alerts.totalCount == 0 ? AppColors.primaryNavy : AppColors.warning,
+        alerts.totalCount == 0 ? AppColors.canvas : AppColors.warningTint,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: tabs.map(((int, String) tab) {
+              final bool selected = _selectedAlertsTab == tab.$1;
+              return ChoiceChip(
+                label: Text(tab.$2),
+                selected: selected,
+                selectedColor: AppColors.primaryNavy,
+                labelStyle: TextStyle(
+                  fontFamily: AppTypography.fontFamily,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? AppColors.surface : AppColors.textPrimary,
+                ),
+                onSelected: (_) => setState(() => _selectedAlertsTab = tab.$1),
+              );
+            }).toList(growable: false),
+          ),
+          const SizedBox(height: 14),
+          switch (_selectedAlertsTab) {
+            0 => _buildAnomaliesList(alerts.consumptionAnomalies),
+            1 => _buildPhoneChangesList(alerts.phoneChanges),
+            _ => _buildMeterReplacementsList(alerts.meterReplacements),
+          },
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnomaliesList(List<ReadingAnomalyAlertItem> items) {
+    if (items.isEmpty) {
+      return const Text('لا توجد قراءات شاذة أو مكررة مسجلة.',
+          style: AppTypography.bodySecondary);
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const Divider(height: 16),
+      itemBuilder: (BuildContext context, int index) {
+        final ReadingAnomalyAlertItem item = items[index];
+        final (Color fg, Color bg) = item.anomalyType == ReadingAnomalyType.duplicateCycleReading
+            ? (AppColors.danger, AppColors.dangerTint)
+            : (AppColors.warning, AppColors.warningTint);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '${item.subscriberName} (${item.meterNumber})',
+                    style: AppTypography.fieldLabel,
+                  ),
+                ),
+                _badge(item.anomalyType.arabicLabel, fg, bg),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'القراءة: ${item.previousReading.toStringAsFixed(2)} -> ${item.currentReading.toStringAsFixed(2)}  •  الاستهلاك: ${item.consumption.toStringAsFixed(2)} ك.و',
+              style: AppTypography.numericSmall,
+            ),
+            if (item.anomalyNotes != null && item.anomalyNotes!.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(item.anomalyNotes!, style: AppTypography.bodySecondary),
+            ],
+            const SizedBox(height: 4),
+            Text('المحصل: ${item.employeeName}', style: AppTypography.caption),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPhoneChangesList(List<PhoneChangeAlertItem> items) {
+    if (items.isEmpty) {
+      return const Text('لا توجد تغييرات حديثة على أرقام الهواتف.',
+          style: AppTypography.bodySecondary);
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const Divider(height: 16),
+      itemBuilder: (BuildContext context, int index) {
+        final PhoneChangeAlertItem item = items[index];
+        final String timeLabel = item.changedAtUtc.toLocal().toString().substring(0, 16);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    '${item.subscriberName} (${item.meterNumber})',
+                    style: AppTypography.fieldLabel,
+                  ),
+                ),
+                Text(timeLabel, style: AppTypography.caption),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'من ${item.oldPhone} إلى ${item.newPhone}',
+              style: AppTypography.numericSmall,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'السبب: ${item.reason}  •  بواسطة: ${item.employeeName}',
+              style: AppTypography.bodySecondary,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMeterReplacementsList(List<MeterReplacementAlertItem> items) {
+    if (items.isEmpty) {
+      return const Text('لا توجد عمليات تبديل أو تصفير عدادات مسجلة.',
+          style: AppTypography.bodySecondary);
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const Divider(height: 16),
+      itemBuilder: (BuildContext context, int index) {
+        final MeterReplacementAlertItem item = items[index];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(item.subscriberName, style: AppTypography.fieldLabel),
+                ),
+                _badge(
+                  item.replacementType.arabicLabel,
+                  AppColors.primaryNavy,
+                  AppColors.canvas,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'العداد: ${item.oldMeterNumber} -> ${item.newMeterNumber}  •  القراءة: ${item.oldMeterFinalReading.toStringAsFixed(2)} -> ${item.newMeterInitialReading.toStringAsFixed(2)}',
+              style: AppTypography.numericSmall,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'السبب: ${item.reason}  •  بواسطة: ${item.employeeName}',
+              style: AppTypography.bodySecondary,
+            ),
+          ],
+        );
+      },
     );
   }
 

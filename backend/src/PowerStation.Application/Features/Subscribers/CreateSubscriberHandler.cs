@@ -95,7 +95,9 @@ public sealed class CreateSubscriberHandler
                 subscriber.MeterNumber,
                 subscriber.LastMeterReading,
                 subscriber.CachedBalance,
-                subscriber.ServiceStatus));
+                subscriber.ServiceStatus,
+                subscriber.PreviousPhone,
+                subscriber.PhoneUpdatedAtUtc));
         }
         catch (DomainException ex)
         {

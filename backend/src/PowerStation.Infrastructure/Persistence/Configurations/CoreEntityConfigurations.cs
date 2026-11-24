@@ -80,6 +80,7 @@ public sealed class SubscriberConfiguration : IEntityTypeConfiguration<Subscribe
         builder.Property(s => s.FullName).HasMaxLength(200).IsRequired();
         builder.Property(s => s.NormalizedName).HasMaxLength(200).IsRequired();
         builder.Property(s => s.Phone).HasMaxLength(20).IsRequired();
+        builder.Property(s => s.PreviousPhone).HasMaxLength(15).IsUnicode(false);
         builder.Property(s => s.MeterNumber).HasMaxLength(60).IsRequired();
         builder.Property(s => s.LastMeterReading).HasPrecision(12, 2).IsRequired();
         builder.Property(s => s.CachedBalance).HasColumnType("bigint").IsRequired();
@@ -87,8 +88,48 @@ public sealed class SubscriberConfiguration : IEntityTypeConfiguration<Subscribe
 
         builder.HasIndex(s => new { s.StationId, s.MeterNumber }).IsUnique();
         builder.HasIndex(s => new { s.StationId, s.Phone });
+        builder.HasIndex(s => new { s.StationId, s.PreviousPhone });
         builder.HasIndex(s => new { s.StationId, s.NormalizedName });
         builder.HasIndex(s => new { s.StationId, s.ZoneId, s.RouteSequence });
+    }
+}
+
+public sealed class SubscriberPhoneHistoryConfiguration : IEntityTypeConfiguration<SubscriberPhoneHistory>
+{
+    public void Configure(EntityTypeBuilder<SubscriberPhoneHistory> builder)
+    {
+        builder.ToTable("SubscriberPhoneHistory");
+        builder.HasKey(h => h.Id);
+
+        builder.Property(h => h.OldPhone).HasMaxLength(20).IsUnicode(false).IsRequired();
+        builder.Property(h => h.NewPhone).HasMaxLength(15).IsUnicode(false).IsRequired();
+        builder.Property(h => h.DeviceId).HasMaxLength(100).IsRequired();
+        builder.Property(h => h.Reason).HasMaxLength(500).IsRequired();
+
+        builder.HasIndex(h => h.ClientUuid).IsUnique();
+        builder.HasIndex(h => new { h.StationId, h.SubscriberId, h.ChangedAtUtc })
+            .IsDescending(false, false, true);
+    }
+}
+
+public sealed class MeterReplacementConfiguration : IEntityTypeConfiguration<MeterReplacement>
+{
+    public void Configure(EntityTypeBuilder<MeterReplacement> builder)
+    {
+        builder.ToTable("MeterReplacements");
+        builder.HasKey(m => m.Id);
+
+        builder.Property(m => m.OldMeterNumber).HasMaxLength(60).IsRequired();
+        builder.Property(m => m.NewMeterNumber).HasMaxLength(60).IsRequired();
+        builder.Property(m => m.ReplacementType).HasConversion<byte>().IsRequired();
+        builder.Property(m => m.OldMeterFinalReading).HasPrecision(12, 2).IsRequired();
+        builder.Property(m => m.NewMeterInitialReading).HasPrecision(12, 2).IsRequired();
+        builder.Property(m => m.DeviceId).HasMaxLength(100).IsRequired();
+        builder.Property(m => m.Reason).HasMaxLength(500).IsRequired();
+
+        builder.HasIndex(m => m.ClientUuid).IsUnique();
+        builder.HasIndex(m => new { m.StationId, m.SubscriberId, m.ReplacedAtUtc })
+            .IsDescending(false, false, true);
     }
 }
 

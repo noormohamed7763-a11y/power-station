@@ -33,7 +33,9 @@ public sealed record SubscriberDto(
     string MeterNumber,
     decimal LastMeterReading,
     long CachedBalance,
-    ServiceStatus ServiceStatus);
+    ServiceStatus ServiceStatus,
+    string? PreviousPhone = null,
+    DateTime? PhoneUpdatedAtUtc = null);
 
 public sealed record LedgerEntryDto(
     long Id,
@@ -44,3 +46,61 @@ public sealed record LedgerEntryDto(
     long CreatedByUserId,
     string Description,
     DateTime CreatedAtUtc);
+
+public sealed record UpdateSubscriberPhoneCommand(
+    long SubscriberId,
+    string NewPhone,
+    string Reason,
+    string DeviceId = "API",
+    Guid? ClientUuid = null,
+    DateTime? ChangedAtUtc = null);
+
+public sealed record SharedPhoneSubscriberDto(
+    long SubscriberId,
+    string FullName,
+    string MeterNumber);
+
+public sealed record UpdateSubscriberPhoneResultDto(
+    long SubscriberId,
+    bool Updated,
+    string CurrentPhone,
+    string? PreviousPhone,
+    DateTime? PhoneUpdatedAtUtc,
+    IReadOnlyList<SharedPhoneSubscriberDto> SharedWithOtherMeters);
+
+public sealed record SubscriberPhoneHistoryDto(
+    long Id,
+    Guid ClientUuid,
+    string OldPhone,
+    string NewPhone,
+    long ChangedByUserId,
+    string DeviceId,
+    string Reason,
+    DateTime ChangedAtUtc,
+    DateTime SyncedAtUtc);
+
+public sealed record ReplaceSubscriberMeterCommand(
+    long SubscriberId,
+    MeterReplacementType ReplacementType,
+    string? NewMeterNumber,
+    decimal OldMeterFinalReading,
+    decimal NewMeterInitialReading,
+    string Reason,
+    string DeviceId = "API",
+    Guid? ClientUuid = null,
+    DateTime? ReplacedAtUtc = null);
+
+public sealed record MeterReplacementDto(
+    long Id,
+    Guid ClientUuid,
+    long SubscriberId,
+    string OldMeterNumber,
+    string NewMeterNumber,
+    MeterReplacementType ReplacementType,
+    decimal OldMeterFinalReading,
+    decimal NewMeterInitialReading,
+    long ReplacedByUserId,
+    string DeviceId,
+    string Reason,
+    DateTime ReplacedAtUtc,
+    DateTime SyncedAtUtc);

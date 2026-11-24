@@ -6,6 +6,7 @@ import '../../../core/printing/receipt_data.dart';
 import '../../../core/printing/thermal_printer_service.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../database/app_database.dart';
+import '../../../database/daos/subscriber_dao.dart';
 import '../../../sync/offline_guardrail.dart';
 import '../../../sync/server_anchored_clock.dart';
 import '../data/collection_repository.dart';
@@ -25,6 +26,7 @@ final class StreetReadingSnapshot {
 final class CollectionState {
   CollectionState({
     List<LocalSubscriber> results = const <LocalSubscriber>[],
+    Set<int> matchedByPreviousPhoneIds = const <int>{},
     this.query = '',
     this.selectedSubscriber,
     this.selectedPlanName = '',
@@ -42,9 +44,11 @@ final class CollectionState {
     this.errorMessage,
     this.printWarningMessage,
     this.pendingReadingSnapshot,
-  }) : results = UnmodifiableListView<LocalSubscriber>(results);
+  })  : results = UnmodifiableListView<LocalSubscriber>(results),
+        matchedByPreviousPhoneIds = UnmodifiableSetView<int>(matchedByPreviousPhoneIds);
 
   final UnmodifiableListView<LocalSubscriber> results;
+  final UnmodifiableSetView<int> matchedByPreviousPhoneIds;
   final String query;
   final LocalSubscriber? selectedSubscriber;
   final String selectedPlanName;
@@ -59,6 +63,7 @@ final class CollectionState {
 
   CollectionState copyWith({
     List<LocalSubscriber>? results,
+    Set<int>? matchedByPreviousPhoneIds,
     String? query,
     LocalSubscriber? selectedSubscriber,
     bool clearSelected = false,
@@ -78,6 +83,8 @@ final class CollectionState {
   }) =>
       CollectionState(
         results: results ?? this.results,
+        matchedByPreviousPhoneIds:
+            matchedByPreviousPhoneIds ?? this.matchedByPreviousPhoneIds,
         query: query ?? this.query,
         selectedSubscriber: clearSelected ? null : (selectedSubscriber ?? this.selectedSubscriber),
         selectedPlanName: selectedPlanName ?? this.selectedPlanName,
@@ -112,7 +119,14 @@ final class CollectionController extends Notifier<CollectionState> {
 
   Future<void> search(String query) async {
     state = state.copyWith(query: query, isLoading: true, clearError: true);
-    final List<LocalSubscriber> found = await ref.read(subscribersRepositoryProvider).search(query);
+    final List<SubscriberSearchMatch> matches =
+        await ref.read(subscribersRepositoryProvider).searchWithMatches(query);
+    final List<LocalSubscriber> found =
+        matches.map((SubscriberSearchMatch m) => m.subscriber).toList(growable: false);
+    final Set<int> viaPrevIds = matches
+        .where((SubscriberSearchMatch m) => m.matchedByPreviousPhone)
+        .map((SubscriberSearchMatch m) => m.subscriber.id)
+        .toSet();
     final OfflineGuardrailDecision guardrail =
         await ref.read(collectionRepositoryProvider).evaluateCollectionEligibility();
 
@@ -124,6 +138,7 @@ final class CollectionController extends Notifier<CollectionState> {
 
     state = state.copyWith(
       results: found,
+      matchedByPreviousPhoneIds: viaPrevIds,
       selectedSubscriber: refreshedSelected,
       guardrailDecision: guardrail,
       isLoading: false,

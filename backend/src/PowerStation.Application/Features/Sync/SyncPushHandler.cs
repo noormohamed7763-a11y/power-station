@@ -1,5 +1,7 @@
 using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Models;
+using PowerStation.Application.Common.Utilities;
+using PowerStation.Application.Features.Billing;
 using PowerStation.Application.Tariffs;
 using PowerStation.Domain.Entities;
 using PowerStation.Domain.Enums;
@@ -18,10 +20,13 @@ public sealed class SyncPushHandler
     private readonly ISubscriberRepository _subscriberRepository;
     private readonly ISubscriptionPlanRepository _subscriptionPlanRepository;
     private readonly IMeterReadingRepository _meterReadingRepository;
+    private readonly ISubscriberPhoneHistoryRepository _phoneHistoryRepository;
+    private readonly IMeterReplacementRepository _meterReplacementRepository;
     private readonly IInvoiceRepository _invoiceRepository;
     private readonly IPaymentRepository _paymentRepository;
     private readonly ILedgerRepository _ledgerRepository;
     private readonly ITariffCalculatorResolver _tariffResolver;
+    private readonly ConsumptionAnomalyDetector _anomalyDetector;
 
     public SyncPushHandler(
         ICurrentTenantProvider tenantProvider,
@@ -33,10 +38,13 @@ public sealed class SyncPushHandler
         ISubscriberRepository subscriberRepository,
         ISubscriptionPlanRepository subscriptionPlanRepository,
         IMeterReadingRepository meterReadingRepository,
+        ISubscriberPhoneHistoryRepository phoneHistoryRepository,
+        IMeterReplacementRepository meterReplacementRepository,
         IInvoiceRepository invoiceRepository,
         IPaymentRepository paymentRepository,
         ILedgerRepository ledgerRepository,
-        ITariffCalculatorResolver tariffResolver)
+        ITariffCalculatorResolver tariffResolver,
+        ConsumptionAnomalyDetector anomalyDetector)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
@@ -47,10 +55,13 @@ public sealed class SyncPushHandler
         _subscriberRepository = subscriberRepository;
         _subscriptionPlanRepository = subscriptionPlanRepository;
         _meterReadingRepository = meterReadingRepository;
+        _phoneHistoryRepository = phoneHistoryRepository;
+        _meterReplacementRepository = meterReplacementRepository;
         _invoiceRepository = invoiceRepository;
         _paymentRepository = paymentRepository;
         _ledgerRepository = ledgerRepository;
         _tariffResolver = tariffResolver;
+        _anomalyDetector = anomalyDetector;
     }
 
     public async Task<Result<SyncPushResult>> HandleAsync(SyncPushCommand command, CancellationToken ct = default)
@@ -65,15 +76,60 @@ public sealed class SyncPushHandler
         }
 
         var (user, station) = eligibility.Value;
+        var phoneUpdates = command.PhoneUpdates ?? [];
+        var meterReplacements = command.MeterReplacements ?? [];
+
         var acknowledgedReadings = new List<Guid>(command.Readings.Count);
         var acknowledgedPayments = new List<Guid>(command.Payments.Count);
         var flaggedDuplicateReadings = new List<Guid>();
+        var acknowledgedPhoneUpdates = new List<Guid>(phoneUpdates.Count);
+        var stalePhoneUpdates = new List<Guid>();
+        var acknowledgedMeterReplacements = new List<Guid>(meterReplacements.Count);
+        var flaggedAnomalyReadings = new List<Guid>();
         var processedCycleReadingsInBatch = new HashSet<(long SubscriberId, long BillingCycleId)>();
 
         await _unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
+            // Step 2 (AGENTS.md §7.4): Process phoneUpdates (LWW via ChangedAtUtc)
+            foreach (var phoneItem in phoneUpdates.OrderBy(p => p.ChangedAtUtc))
+            {
+                var phoneError = await ProcessPhoneUpdateAsync(
+                    phoneItem,
+                    user,
+                    station,
+                    now,
+                    acknowledgedPhoneUpdates,
+                    stalePhoneUpdates,
+                    ct);
+
+                if (phoneError is not null)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Result<SyncPushResult>.Failure(phoneError);
+                }
+            }
+
+            // Step 3 (AGENTS.md §7.4): Process meterReplacements BEFORE readings in the same batch
+            foreach (var replacementItem in meterReplacements.OrderBy(m => m.ReplacedAtUtc))
+            {
+                var replacementError = await ProcessMeterReplacementAsync(
+                    replacementItem,
+                    user,
+                    station,
+                    now,
+                    acknowledgedMeterReplacements,
+                    ct);
+
+                if (replacementError is not null)
+                {
+                    await _unitOfWork.RollbackTransactionAsync(ct);
+                    return Result<SyncPushResult>.Failure(replacementError);
+                }
+            }
+
+            // Step 4 (AGENTS.md §7.4): Process readings + anomaly detection
             BillingCycle? openCycle = command.Readings.Count > 0
                 ? await _billingCycleRepository.GetOpenCycleAsync(station.Id, ct)
                 : null;
@@ -89,6 +145,7 @@ public sealed class SyncPushHandler
                     processedCycleReadingsInBatch,
                     acknowledgedReadings,
                     flaggedDuplicateReadings,
+                    flaggedAnomalyReadings,
                     ct);
 
                 if (readingError is not null)
@@ -98,6 +155,7 @@ public sealed class SyncPushHandler
                 }
             }
 
+            // Step 5 (AGENTS.md §7.4): Process payments
             foreach (var item in command.Payments.OrderBy(p => p.CollectedAtUtc))
             {
                 var paymentError = await ProcessPaymentAsync(item, user, station, now, acknowledgedPayments, ct);
@@ -108,6 +166,7 @@ public sealed class SyncPushHandler
                 }
             }
 
+            // Step 6 & 7 (AGENTS.md §7.4): Stamp LastSyncAt and commit ACID transaction
             user.RecordSync(now);
             await _unitOfWork.SaveChangesAsync(ct);
             await _unitOfWork.CommitTransactionAsync(ct);
@@ -116,7 +175,11 @@ public sealed class SyncPushHandler
                 acknowledgedReadings,
                 acknowledgedPayments,
                 flaggedDuplicateReadings,
-                now));
+                now,
+                acknowledgedPhoneUpdates,
+                stalePhoneUpdates,
+                acknowledgedMeterReplacements,
+                flaggedAnomalyReadings));
         }
         catch (DomainException ex)
         {
@@ -156,6 +219,149 @@ public sealed class SyncPushHandler
         return Result<(User, Station)>.Success((user, station));
     }
 
+    private async Task<ApiError?> ProcessPhoneUpdateAsync(
+        SyncPhoneUpdateItem item,
+        User user,
+        Station station,
+        DateTime now,
+        List<Guid> acknowledgedPhoneUpdates,
+        List<Guid> stalePhoneUpdates,
+        CancellationToken ct)
+    {
+        if (await _phoneHistoryRepository.GetByClientUuidAsync(item.ClientUuid, ct) is not null)
+        {
+            acknowledgedPhoneUpdates.Add(item.ClientUuid);
+            return null;
+        }
+
+        var subscriber = await _subscriberRepository.GetByIdAsync(item.SubscriberId, ct);
+        if (subscriber is null)
+        {
+            return new ApiError(ApplicationErrorCodes.NotFound, $"المشترك غير موجود (المعرف: {item.SubscriberId}).");
+        }
+
+        if (!YemeniDataNormalizer.IsValidYemeniPhone(item.NewPhone))
+        {
+            return new ApiError(
+                ApplicationErrorCodes.ValidationFailed,
+                "رقم الهاتف الجديد غير صالح (يجب أن يكون رقماً يمنياً صحيحاً من 9 أرقام).");
+        }
+
+        string normalizedPhone = YemeniDataNormalizer.NormalizeYemeniPhone(item.NewPhone);
+        string oldPhone = subscriber.Phone;
+
+        bool applied = subscriber.UpdatePhone(normalizedPhone, item.ChangedAtUtc, now);
+        if (!applied)
+        {
+            stalePhoneUpdates.Add(item.ClientUuid);
+            acknowledgedPhoneUpdates.Add(item.ClientUuid);
+            return null;
+        }
+
+        var history = SubscriberPhoneHistory.Create(
+            item.ClientUuid,
+            station.Id,
+            subscriber.Id,
+            oldPhone,
+            normalizedPhone,
+            user.Id,
+            item.DeviceId,
+            item.Reason,
+            item.ChangedAtUtc,
+            now);
+
+        await _phoneHistoryRepository.AddAsync(history, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        acknowledgedPhoneUpdates.Add(item.ClientUuid);
+        return null;
+    }
+
+    private async Task<ApiError?> ProcessMeterReplacementAsync(
+        SyncMeterReplacementItem item,
+        User user,
+        Station station,
+        DateTime now,
+        List<Guid> acknowledgedMeterReplacements,
+        CancellationToken ct)
+    {
+        if (await _meterReplacementRepository.GetByClientUuidAsync(item.ClientUuid, ct) is not null)
+        {
+            acknowledgedMeterReplacements.Add(item.ClientUuid);
+            return null;
+        }
+
+        if (!Enum.IsDefined(item.ReplacementType))
+        {
+            return new ApiError(
+                ApplicationErrorCodes.ValidationFailed,
+                "نوع عملية استبدال أو تصفير العداد غير صالح.");
+        }
+
+        var subscriber = await _subscriberRepository.GetByIdAsync(item.SubscriberId, ct);
+        if (subscriber is null)
+        {
+            return new ApiError(ApplicationErrorCodes.NotFound, $"المشترك غير موجود (المعرف: {item.SubscriberId}).");
+        }
+
+        string normalizedNewMeter;
+        if (item.ReplacementType == MeterReplacementType.BurntOrFaulty)
+        {
+            normalizedNewMeter = YemeniDataNormalizer.NormalizeDigits(item.NewMeterNumber).Trim();
+            if (string.IsNullOrWhiteSpace(normalizedNewMeter))
+            {
+                return new ApiError(
+                    ApplicationErrorCodes.ValidationFailed,
+                    "رقم العداد الجديد مطلوب عند استبدال عداد تالف أو محترق.");
+            }
+        }
+        else
+        {
+            string candidate = YemeniDataNormalizer.NormalizeDigits(item.NewMeterNumber).Trim();
+            normalizedNewMeter = string.IsNullOrWhiteSpace(candidate)
+                ? subscriber.MeterNumber
+                : candidate;
+        }
+
+        if (!string.Equals(normalizedNewMeter, subscriber.MeterNumber, StringComparison.Ordinal))
+        {
+            bool exists = await _subscriberRepository.ExistsByMeterNumberAsync(
+                station.Id,
+                normalizedNewMeter,
+                ct);
+
+            if (exists)
+            {
+                return new ApiError(
+                    ApplicationErrorCodes.DuplicateEntry,
+                    $"رقم العداد الجديد ({normalizedNewMeter}) مسجل لمشترك آخر في هذه المحطة.");
+            }
+        }
+
+        var replacement = MeterReplacement.Create(
+            item.ClientUuid,
+            station.Id,
+            subscriber.Id,
+            subscriber.MeterNumber,
+            normalizedNewMeter,
+            item.ReplacementType,
+            item.OldMeterFinalReading,
+            item.NewMeterInitialReading,
+            user.Id,
+            item.DeviceId,
+            item.Reason,
+            item.ReplacedAtUtc,
+            now);
+
+        subscriber.ReplaceMeter(replacement.NewMeterNumber, item.NewMeterInitialReading, now);
+
+        await _meterReplacementRepository.AddAsync(replacement, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        acknowledgedMeterReplacements.Add(item.ClientUuid);
+        return null;
+    }
+
     private async Task<ApiError?> ProcessReadingAsync(
         SyncReadingItem item,
         User user,
@@ -165,6 +371,7 @@ public sealed class SyncPushHandler
         HashSet<(long SubscriberId, long BillingCycleId)> processedCycleReadingsInBatch,
         List<Guid> acknowledgedReadings,
         List<Guid> flaggedDuplicateReadings,
+        List<Guid> flaggedAnomalyReadings,
         CancellationToken ct)
     {
         if (await _meterReadingRepository.GetByClientUuidAsync(item.ClientUuid, ct) is not null)
@@ -199,11 +406,17 @@ public sealed class SyncPushHandler
             processedCycleReadingsInBatch.Contains(cycleKey) ||
             await _meterReadingRepository.ExistsForSubscriberInCycleAsync(subscriber.Id, cycle.Id, ct);
 
+        IReadOnlyList<decimal>? recentNormalConsumptions = null;
+        if (!isDuplicateInCycle && item.ReadingStatus == ReadingStatus.Normal)
+        {
+            recentNormalConsumptions = await _meterReadingRepository.GetRecentNormalConsumptionsAsync(subscriber.Id, 4, ct);
+        }
+
         decimal? estimatedConsumption = item.EstimatedConsumption;
         if (item.ReadingStatus == ReadingStatus.FaultyMeter && !estimatedConsumption.HasValue)
         {
-            var recentConsumptions = await _meterReadingRepository.GetRecentNormalConsumptionsAsync(subscriber.Id, 4, ct);
-            estimatedConsumption = recentConsumptions.Count > 0 ? recentConsumptions.Average() : 0m;
+            var recentForFaulty = await _meterReadingRepository.GetRecentNormalConsumptionsAsync(subscriber.Id, 4, ct);
+            estimatedConsumption = recentForFaulty.Count > 0 ? recentForFaulty.Average() : 0m;
         }
 
         var reading = MeterReading.Create(
@@ -221,15 +434,33 @@ public sealed class SyncPushHandler
             item.ReadAtUtc,
             now);
 
-        await _meterReadingRepository.AddAsync(reading, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
-
         if (isDuplicateInCycle)
         {
+            reading.FlagAnomaly(
+                ReadingAnomalyType.DuplicateCycleReading,
+                "قراءة مكررة لنفس العداد في نفس دورة الفوترة.");
+
+            await _meterReadingRepository.AddAsync(reading, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             flaggedDuplicateReadings.Add(item.ClientUuid);
+            flaggedAnomalyReadings.Add(item.ClientUuid);
             acknowledgedReadings.Add(item.ClientUuid);
             return null;
         }
+
+        if (reading.ReadingStatus == ReadingStatus.Normal && recentNormalConsumptions is not null)
+        {
+            var anomaly = _anomalyDetector.Evaluate(reading.Consumption, recentNormalConsumptions);
+            if (anomaly.Type != ReadingAnomalyType.None && anomaly.ArabicNote is not null)
+            {
+                reading.FlagAnomaly(anomaly.Type, anomaly.ArabicNote);
+                flaggedAnomalyReadings.Add(item.ClientUuid);
+            }
+        }
+
+        await _meterReadingRepository.AddAsync(reading, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         processedCycleReadingsInBatch.Add(cycleKey);
 

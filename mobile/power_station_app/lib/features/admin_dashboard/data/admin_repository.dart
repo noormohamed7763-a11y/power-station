@@ -311,15 +311,106 @@ final class AdminRepository implements AdminDataSource {
       }
     }
 
+    final FieldAlertsSnapshot fieldAlerts = _parseFieldAlerts(data['fieldAlerts']);
+
     return AdminDashboardSnapshot(
       totalUnsettledCustodyAmount: _asInt(data['totalUnsettledCustodyAmount']) ?? 0,
       employeeCustodies: custodies,
       pendingCancellations: pending,
       disconnectionList: disconnections,
+      fieldAlerts: fieldAlerts,
+    );
+  }
+
+  static FieldAlertsSnapshot _parseFieldAlerts(Object? rawFieldAlerts) {
+    if (rawFieldAlerts is! Map<String, Object?>) {
+      return FieldAlertsSnapshot.empty;
+    }
+
+    final List<ReadingAnomalyAlertItem> anomalies = <ReadingAnomalyAlertItem>[];
+    final Object? rawAnomalies = rawFieldAlerts['consumptionAnomalies'];
+    if (rawAnomalies is List<Object?>) {
+      for (final Object? item in rawAnomalies) {
+        if (item is Map<String, Object?>) {
+          anomalies.add(
+            ReadingAnomalyAlertItem(
+              readingId: _asInt(item['readingId']) ?? 0,
+              subscriberId: _asInt(item['subscriberId']) ?? 0,
+              subscriberName: (item['subscriberName'] as String?) ?? '',
+              meterNumber: (item['meterNumber'] as String?) ?? '',
+              readByUserId: _asInt(item['readByUserId']) ?? 0,
+              employeeName: (item['employeeName'] as String?) ?? '',
+              previousReading: _asDouble(item['previousReading']) ?? 0,
+              currentReading: _asDouble(item['currentReading']) ?? 0,
+              consumption: _asDouble(item['consumption']) ?? 0,
+              anomalyType: ReadingAnomalyType.fromCode(_asInt(item['anomalyType']) ?? 0),
+              anomalyNotes: item['anomalyNotes'] as String?,
+              readAtUtc: _parseDateTime(item['readAtUtc']) ?? DateTime.now().toUtc(),
+            ),
+          );
+        }
+      }
+    }
+
+    final List<PhoneChangeAlertItem> phoneChanges = <PhoneChangeAlertItem>[];
+    final Object? rawPhones = rawFieldAlerts['phoneChanges'];
+    if (rawPhones is List<Object?>) {
+      for (final Object? item in rawPhones) {
+        if (item is Map<String, Object?>) {
+          phoneChanges.add(
+            PhoneChangeAlertItem(
+              historyId: _asInt(item['historyId']) ?? 0,
+              subscriberId: _asInt(item['subscriberId']) ?? 0,
+              subscriberName: (item['subscriberName'] as String?) ?? '',
+              meterNumber: (item['meterNumber'] as String?) ?? '',
+              oldPhone: (item['oldPhone'] as String?) ?? '',
+              newPhone: (item['newPhone'] as String?) ?? '',
+              changedByUserId: _asInt(item['changedByUserId']) ?? 0,
+              employeeName: (item['employeeName'] as String?) ?? '',
+              reason: (item['reason'] as String?) ?? '',
+              changedAtUtc: _parseDateTime(item['changedAtUtc']) ?? DateTime.now().toUtc(),
+            ),
+          );
+        }
+      }
+    }
+
+    final List<MeterReplacementAlertItem> replacements = <MeterReplacementAlertItem>[];
+    final Object? rawReplacements = rawFieldAlerts['meterReplacements'];
+    if (rawReplacements is List<Object?>) {
+      for (final Object? item in rawReplacements) {
+        if (item is Map<String, Object?>) {
+          replacements.add(
+            MeterReplacementAlertItem(
+              replacementId: _asInt(item['replacementId']) ?? 0,
+              subscriberId: _asInt(item['subscriberId']) ?? 0,
+              subscriberName: (item['subscriberName'] as String?) ?? '',
+              oldMeterNumber: (item['oldMeterNumber'] as String?) ?? '',
+              newMeterNumber: (item['newMeterNumber'] as String?) ?? '',
+              replacementType:
+                  MeterReplacementType.fromCode(_asInt(item['replacementType']) ?? 1),
+              oldMeterFinalReading: _asDouble(item['oldMeterFinalReading']) ?? 0,
+              newMeterInitialReading: _asDouble(item['newMeterInitialReading']) ?? 0,
+              replacedByUserId: _asInt(item['replacedByUserId']) ?? 0,
+              employeeName: (item['employeeName'] as String?) ?? '',
+              reason: (item['reason'] as String?) ?? '',
+              replacedAtUtc: _parseDateTime(item['replacedAtUtc']) ?? DateTime.now().toUtc(),
+            ),
+          );
+        }
+      }
+    }
+
+    return FieldAlertsSnapshot(
+      consumptionAnomalies: anomalies,
+      phoneChanges: phoneChanges,
+      meterReplacements: replacements,
     );
   }
 
   static int? _asInt(Object? raw) => raw is int ? raw : (raw is num ? raw.toInt() : null);
+
+  static double? _asDouble(Object? raw) => raw is num ? raw.toDouble() : null;
 
   static DateTime? _parseDateTime(Object? raw) =>
       raw is String ? DateTime.tryParse(raw)?.toUtc() : null;

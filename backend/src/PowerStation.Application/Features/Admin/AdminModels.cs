@@ -66,8 +66,54 @@ public sealed record DisconnectionCandidateDto(
     bool ExceedsDebtThreshold,
     bool ExceedsOverdueWeeks);
 
+public sealed record ReadingAnomalyAlertDto(
+    long ReadingId,
+    long SubscriberId,
+    string SubscriberName,
+    string MeterNumber,
+    long ReadByUserId,
+    string EmployeeName,
+    decimal PreviousReading,
+    decimal CurrentReading,
+    decimal Consumption,
+    ReadingAnomalyType AnomalyType,
+    string? AnomalyNotes,
+    DateTime ReadAtUtc);
+
+public sealed record PhoneChangeAlertDto(
+    long HistoryId,
+    long SubscriberId,
+    string SubscriberName,
+    string MeterNumber,
+    string OldPhone,
+    string NewPhone,
+    long ChangedByUserId,
+    string EmployeeName,
+    string Reason,
+    DateTime ChangedAtUtc);
+
+public sealed record MeterReplacementAlertDto(
+    long ReplacementId,
+    long SubscriberId,
+    string SubscriberName,
+    string OldMeterNumber,
+    string NewMeterNumber,
+    MeterReplacementType ReplacementType,
+    decimal OldMeterFinalReading,
+    decimal NewMeterInitialReading,
+    long ReplacedByUserId,
+    string EmployeeName,
+    string Reason,
+    DateTime ReplacedAtUtc);
+
+public sealed record FieldAlertsDto(
+    IReadOnlyList<ReadingAnomalyAlertDto> ConsumptionAnomalies,
+    IReadOnlyList<PhoneChangeAlertDto> PhoneChanges,
+    IReadOnlyList<MeterReplacementAlertDto> MeterReplacements);
+
 public sealed record AdminDashboardDto(
     long TotalUnsettledCustodyAmount,
     IReadOnlyList<EmployeeCustodySummaryDto> EmployeeCustodies,
     IReadOnlyList<PendingCancellationDto> PendingCancellations,
-    IReadOnlyList<DisconnectionCandidateDto> DisconnectionList);
+    IReadOnlyList<DisconnectionCandidateDto> DisconnectionList,
+    FieldAlertsDto? FieldAlerts = null);

@@ -17,6 +17,37 @@ final class FieldReadingRepository {
   final LocalTariffEngine _tariffEngine;
   final Uuid _uuid;
 
+  Future<List<double>> getRecentNormalConsumptions(
+    int subscriberId, {
+    int limit = 4,
+  }) =>
+      _db.fieldHardeningDao.getRecentNormalConsumptions(subscriberId, limit: limit);
+
+  Future<LocalSubscriber> replaceMeterOffline({
+    required int subscriberId,
+    required MeterReplacementType replacementType,
+    String? newMeterNumber,
+    required double oldMeterFinalReading,
+    required double newMeterInitialReading,
+    required String reason,
+    required DateTime replacedAtUtc,
+  }) async {
+    final LocalSessionConfig? session = await _db.sessionDao.getSessionConfig();
+    final String deviceId = session?.deviceId ?? 'MOBILE';
+
+    return _db.fieldHardeningDao.replaceMeterLocally(
+      clientUuid: _uuid.v4(),
+      subscriberId: subscriberId,
+      replacementType: replacementType,
+      newMeterNumber: newMeterNumber,
+      oldMeterFinalReading: oldMeterFinalReading,
+      newMeterInitialReading: newMeterInitialReading,
+      reason: reason,
+      deviceId: deviceId,
+      replacedAtUtc: replacedAtUtc,
+    );
+  }
+
   Future<LocalReadingsQueueData> submitReadingOffline({
     required int subscriberId,
     required double currentReading,

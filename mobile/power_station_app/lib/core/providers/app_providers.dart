@@ -12,6 +12,7 @@ import '../../sync/server_anchored_clock.dart';
 import '../../sync/sync_engine.dart';
 import '../network/api_client.dart';
 import '../printing/thermal_printer_service.dart';
+import '../tariff/local_anomaly_detector.dart';
 import '../tariff/local_tariff_engine.dart';
 
 final Provider<AppDatabase> appDatabaseProvider = Provider<AppDatabase>((Ref ref) {
@@ -35,6 +36,11 @@ final Provider<OfflineGuardrail> offlineGuardrailProvider = Provider<OfflineGuar
 
 final Provider<LocalTariffEngine> localTariffEngineProvider = Provider<LocalTariffEngine>(
   (Ref ref) => const LocalTariffEngine(),
+);
+
+final Provider<LocalAnomalyDetector> localAnomalyDetectorProvider =
+    Provider<LocalAnomalyDetector>(
+  (Ref ref) => const LocalAnomalyDetector(),
 );
 
 final Provider<PowerStationApiClient> apiClientProvider = Provider<PowerStationApiClient>((Ref ref) {

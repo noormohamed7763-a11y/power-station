@@ -7,12 +7,15 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/adaptive_master_detail_layout.dart';
 import '../../../core/widgets/field_action_button.dart';
+import '../../../core/widgets/previous_phone_match_badge.dart';
 import '../../../core/widgets/rial_amount_text.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../core/widgets/yemeni_phone_field.dart';
 import '../../../database/app_database.dart';
+import '../../field_reading/presentation/meter_replacement_dialog.dart';
 import '../data/subscribers_repository.dart';
 import 'subscribers_controller.dart';
+import 'update_subscriber_phone_dialog.dart';
 
 final class SubscribersScreen extends ConsumerStatefulWidget {
   const SubscribersScreen({
@@ -93,7 +96,8 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   ),
                   const SizedBox(height: 10),
-                  const Text('الرصيد الافتتاحي (ريال يمني - اختياري)', style: AppTypography.fieldLabel),
+                  const Text('الرصيد الافتتاحي (ريال يمني - اختياري)',
+                      style: AppTypography.fieldLabel),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: openingCtrl,
@@ -154,7 +158,8 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
             borderRadius: BorderRadius.circular(10),
             side: const BorderSide(color: AppColors.border),
           ),
-          title: Text('إضافة رسوم إضافية — ${subscriber.fullName}', style: AppTypography.sectionTitle),
+          title: Text('إضافة رسوم إضافية — ${subscriber.fullName}',
+              style: AppTypography.sectionTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -207,6 +212,31 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openUpdatePhoneDialog(
+    LocalSubscriber subscriber,
+    List<PhoneHistoryEntryModel> history,
+  ) async {
+    await UpdateSubscriberPhoneDialog.show(
+      context,
+      subscriber: subscriber,
+      phoneHistory: history,
+    );
+  }
+
+  Future<void> _openMeterReplacementDialog(LocalSubscriber subscriber) async {
+    final LocalSubscriber? updated = await MeterReplacementDialog.show(
+      context,
+      subscriber: subscriber,
+    );
+    if (updated != null && mounted) {
+      await ref.read(subscribersControllerProvider.notifier).refreshSelectedSubscriber(
+            updated.id,
+            statusMessage:
+                'تم تحديث العداد محلياً بنجاح (العداد: ${updated.meterNumber} • القراءة: ${updated.lastMeterReading.toStringAsFixed(2)}).',
+          );
+    }
   }
 
   @override
@@ -315,6 +345,8 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
                                         'عداد: ${sub.meterNumber}  •  ${sub.phone}',
                                         style: AppTypography.numericSmall,
                                       ),
+                                      if (state.matchedByPreviousPhoneIds.contains(sub.id))
+                                        PreviousPhoneMatchBadge(currentPhone: sub.phone),
                                     ],
                                   ),
                                 ),
@@ -415,7 +447,8 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    const Expanded(child: Text('الرصيد الحالي:', style: AppTypography.bodySecondary)),
+                    const Expanded(
+                        child: Text('الرصيد الحالي:', style: AppTypography.bodySecondary)),
                     RialAmountText(
                       amount: sub.cachedBalance,
                       style: AppTypography.amountLarge,
@@ -428,8 +461,38 @@ final class _SubscribersScreenState extends ConsumerState<SubscribersScreen> {
                   'عداد: ${sub.meterNumber}  •  هاتف: ${sub.phone}  •  آخر قراءة: ${sub.lastMeterReading.toStringAsFixed(2)}',
                   style: AppTypography.numericSmall,
                 ),
+                if (sub.previousPhone != null && sub.previousPhone!.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    'الرقم السابق: ${sub.previousPhone}',
+                    style: AppTypography.caption,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: state.isSubmitting
+                            ? null
+                            : () => _openUpdatePhoneDialog(sub, state.phoneHistory),
+                        icon: const Icon(Icons.phone_outlined, size: 18),
+                        label: const Text('تحديث الهاتف'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            state.isSubmitting ? null : () => _openMeterReplacementDialog(sub),
+                        icon: const Icon(Icons.swap_horiz, size: 18),
+                        label: const Text('تبديل / تصفير العداد'),
+                      ),
+                    ),
+                  ],
+                ),
                 if (widget.isAdmin) ...<Widget>[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   FieldActionButton(
                     label: 'إضافة رسوم إضافية',
                     variant: FieldButtonVariant.secondary,

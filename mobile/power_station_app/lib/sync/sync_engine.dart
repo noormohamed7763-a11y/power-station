@@ -9,7 +9,8 @@ import 'sync_models.dart';
 /// Event-driven silent auto-sync engine:
 /// - Makes ZERO network calls when idle (`hasPendingChanges == false` and `force == false`).
 /// - Uses exponential backoff (`5s -> 15s -> 45s -> 120s`) on failures without losing queued records.
-/// - Runs Push (`POST /api/v1/sync/push`) followed by Delta Pull (`GET /api/v1/sync/pull`).
+/// - Runs Push (`POST /api/v1/sync/push` for phoneUpdates, meterReplacements, readings, payments)
+///   followed by Delta Pull (`GET /api/v1/sync/pull`).
 final class SyncEngine {
   SyncEngine({
     required AppDatabase database,
@@ -45,16 +46,28 @@ final class SyncEngine {
       );
     }
 
-    // 1. Push pending readings & payments
+    // 1. Push pending phoneUpdates, meterReplacements, readings, and payments
     final List<LocalReadingsQueueData> pendingReadings =
         await _db.readingQueueDao.getPendingReadings();
     final List<LocalPaymentsQueueData> pendingPayments =
         await _db.paymentQueueDao.getPendingPayments();
+    final List<LocalPhoneUpdatesQueueData> pendingPhoneUpdates =
+        await _db.fieldHardeningDao.getPendingPhoneUpdates();
+    final List<LocalMeterReplacementsQueueData> pendingReplacements =
+        await _db.fieldHardeningDao.getPendingMeterReplacements();
 
     int pushedReadings = 0;
     int pushedPayments = 0;
+    int pushedPhoneUpdates = 0;
+    int pushedMeterReplacements = 0;
+    int stalePhoneUpdates = 0;
 
-    if (pendingReadings.isNotEmpty || pendingPayments.isNotEmpty) {
+    final bool hasAnyOutboxItems = pendingReadings.isNotEmpty ||
+        pendingPayments.isNotEmpty ||
+        pendingPhoneUpdates.isNotEmpty ||
+        pendingReplacements.isNotEmpty;
+
+    if (hasAnyOutboxItems) {
       final Map<String, Object?> pushPayload = <String, Object?>{
         'readings': pendingReadings
             .map(
@@ -84,6 +97,35 @@ final class SyncEngine {
               },
             )
             .toList(growable: false),
+        if (pendingPhoneUpdates.isNotEmpty)
+          'phoneUpdates': pendingPhoneUpdates
+              .map(
+                (LocalPhoneUpdatesQueueData p) => <String, Object?>{
+                  'clientUuid': p.clientUuid,
+                  'subscriberId': p.subscriberId,
+                  'newPhone': p.newPhone,
+                  'reason': p.reason,
+                  'deviceId': p.deviceId,
+                  'changedAtUtc': p.changedAtUtc.toUtc().toIso8601String(),
+                },
+              )
+              .toList(growable: false),
+        if (pendingReplacements.isNotEmpty)
+          'meterReplacements': pendingReplacements
+              .map(
+                (LocalMeterReplacementsQueueData m) => <String, Object?>{
+                  'clientUuid': m.clientUuid,
+                  'subscriberId': m.subscriberId,
+                  'replacementType': m.replacementType,
+                  'newMeterNumber': m.newMeterNumber,
+                  'oldMeterFinalReading': m.oldMeterFinalReading,
+                  'newMeterInitialReading': m.newMeterInitialReading,
+                  'reason': m.reason,
+                  'deviceId': m.deviceId,
+                  'replacedAtUtc': m.replacedAtUtc.toUtc().toIso8601String(),
+                },
+              )
+              .toList(growable: false),
       };
 
       final AppResult<Map<String, Object?>> pushResult = await _apiClient.pushSync(pushPayload);
@@ -94,17 +136,35 @@ final class SyncEngine {
       final Map<String, Object?> pushData = (pushResult as AppSuccess<Map<String, Object?>>).data;
       final List<String> ackReadings = _readStringList(pushData['acknowledgedReadingUuids']);
       final List<String> ackPayments = _readStringList(pushData['acknowledgedPaymentUuids']);
+      final List<String> ackPhoneUpdates =
+          _readStringList(pushData['acknowledgedPhoneUpdateUuids']);
+      final List<String> stalePhoneUuids = _readStringList(pushData['stalePhoneUpdateUuids']);
+      final List<String> ackReplacements =
+          _readStringList(pushData['acknowledgedMeterReplacementUuids']);
+
+      final List<String> allHandledPhones = <String>{
+        ...ackPhoneUpdates,
+        ...stalePhoneUuids,
+      }.toList(growable: false);
 
       await _db.readingQueueDao.markSynced(ackReadings);
       await _db.paymentQueueDao.markSynced(ackPayments);
+      await _db.fieldHardeningDao.markPhoneUpdatesSynced(allHandledPhones);
+      await _db.fieldHardeningDao.markMeterReplacementsSynced(ackReplacements);
 
       pushedReadings = ackReadings.length;
       pushedPayments = ackPayments.length;
+      pushedPhoneUpdates = allHandledPhones.length;
+      pushedMeterReplacements = ackReplacements.length;
+      stalePhoneUpdates = stalePhoneUuids.length;
     }
 
-    // 2. Delta Pull updated subscribers, plans, active cycle, and station settings
+    // 2. Delta Pull updated subscribers, plans, active cycle, and station settings.
+    // If a stale LWW phone update occurred, force a full subscriber pull (`sinceUtc: null`)
+    // so the authoritative server phone overwrites the rejected local phone immediately.
+    final DateTime? effectiveSinceUtc = stalePhoneUpdates > 0 ? null : session.lastPulledAtUtc;
     final AppResult<Map<String, Object?>> pullResult =
-        await _apiClient.pullSync(sinceUtc: session.lastPulledAtUtc);
+        await _apiClient.pullSync(sinceUtc: effectiveSinceUtc);
     if (pullResult is AppFailure<Map<String, Object?>>) {
       return _scheduleRetry(code: pullResult.code, message: pullResult.message);
     }
@@ -125,6 +185,9 @@ final class SyncEngine {
     return SyncSucceeded(
       pushedReadingsCount: pushedReadings,
       pushedPaymentsCount: pushedPayments,
+      pushedPhoneUpdatesCount: pushedPhoneUpdates,
+      pushedMeterReplacementsCount: pushedMeterReplacements,
+      stalePhoneUpdatesCount: stalePhoneUpdates,
       pulledSubscribersCount: pulledSubscribers,
       serverTimeUtc: serverTimeUtc,
     );
@@ -149,7 +212,8 @@ final class SyncEngine {
       }
     }
 
-    final List<LocalSubscriptionPlansCompanion> planCompanions = <LocalSubscriptionPlansCompanion>[];
+    final List<LocalSubscriptionPlansCompanion> planCompanions =
+        <LocalSubscriptionPlansCompanion>[];
     final Object? rawPlans = data['subscriptionPlans'];
     if (rawPlans is List<Object?>) {
       for (final Object? item in rawPlans) {
@@ -188,6 +252,8 @@ final class SyncEngine {
               fullName: (item['fullName'] as String?) ?? '',
               normalizedName: (item['normalizedName'] as String?) ?? '',
               phone: (item['phone'] as String?) ?? '',
+              previousPhone: Value(item['previousPhone'] as String?),
+              phoneUpdatedAtUtc: Value(_parseDateTime(item['phoneUpdatedAtUtc'])),
               meterNumber: (item['meterNumber'] as String?) ?? '',
               lastMeterReading: _asDouble(item['lastMeterReading']) ?? 0,
               cachedBalance: _asInt(item['cachedBalance']) ?? 0,
@@ -206,7 +272,15 @@ final class SyncEngine {
         await _db.readingQueueDao.getPendingReadings();
     final List<LocalPaymentsQueueData> remainingPayments =
         await _db.paymentQueueDao.getPendingPayments();
-    final bool stillHasPending = remainingReadings.isNotEmpty || remainingPayments.isNotEmpty;
+    final List<LocalPhoneUpdatesQueueData> remainingPhoneUpdates =
+        await _db.fieldHardeningDao.getPendingPhoneUpdates();
+    final List<LocalMeterReplacementsQueueData> remainingReplacements =
+        await _db.fieldHardeningDao.getPendingMeterReplacements();
+
+    final bool stillHasPending = remainingReadings.isNotEmpty ||
+        remainingPayments.isNotEmpty ||
+        remainingPhoneUpdates.isNotEmpty ||
+        remainingReplacements.isNotEmpty;
 
     await _db.transaction(() async {
       if (planCompanions.isNotEmpty) {
@@ -237,7 +311,8 @@ final class SyncEngine {
           lastSyncedServerTimeUtc: Value(serverTimeUtc),
           lastSyncedMonotonicMs: Value(_monotonicClock.elapsedMilliseconds),
           disconnectionThreshold: Value(
-            _asInt(stationJson?['disconnectionThreshold']) ?? currentSession.disconnectionThreshold,
+            _asInt(stationJson?['disconnectionThreshold']) ??
+                currentSession.disconnectionThreshold,
           ),
           maxOverdueWeeks: Value(
             _asInt(stationJson?['maxOverdueWeeks']) ?? currentSession.maxOverdueWeeks,

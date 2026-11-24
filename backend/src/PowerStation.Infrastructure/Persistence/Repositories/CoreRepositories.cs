@@ -107,6 +107,16 @@ public sealed class SubscriberRepository : ISubscriberRepository
     public Task<bool> ExistsByMeterNumberAsync(long stationId, string meterNumber, CancellationToken ct = default) =>
         _db.Subscribers.AnyAsync(s => s.StationId == stationId && s.MeterNumber == meterNumber, ct);
 
+    public async Task<IReadOnlyList<Subscriber>> FindByPhoneAsync(
+        long stationId,
+        string normalizedPhone,
+        CancellationToken ct = default) =>
+        await _db.Subscribers
+            .AsNoTracking()
+            .Where(s => s.StationId == stationId && s.Phone == normalizedPhone)
+            .OrderBy(s => s.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<Subscriber>> GetUpdatedSinceAsync(
         long stationId,
         DateTime? sinceUtc,
@@ -155,4 +165,78 @@ public sealed class BillingCycleRepository : IBillingCycleRepository
 
     public Task AddAsync(BillingCycle billingCycle, CancellationToken ct = default) =>
         _db.BillingCycles.AddAsync(billingCycle, ct).AsTask();
+}
+
+public sealed class SubscriberPhoneHistoryRepository : ISubscriberPhoneHistoryRepository
+{
+    private readonly AppDbContext _db;
+
+    public SubscriberPhoneHistoryRepository(AppDbContext db) => _db = db;
+
+    public Task<SubscriberPhoneHistory?> GetByClientUuidAsync(Guid clientUuid, CancellationToken ct = default) =>
+        _db.SubscriberPhoneHistory
+            .AsNoTracking()
+            .FirstOrDefaultAsync(h => h.ClientUuid == clientUuid, ct);
+
+    public async Task<IReadOnlyList<SubscriberPhoneHistory>> GetBySubscriberAsync(
+        long subscriberId,
+        CancellationToken ct = default) =>
+        await _db.SubscriberPhoneHistory
+            .AsNoTracking()
+            .Where(h => h.SubscriberId == subscriberId)
+            .OrderByDescending(h => h.ChangedAtUtc)
+            .ThenByDescending(h => h.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SubscriberPhoneHistory>> GetRecentByStationAsync(
+        long stationId,
+        int take,
+        CancellationToken ct = default) =>
+        await _db.SubscriberPhoneHistory
+            .AsNoTracking()
+            .Where(h => h.StationId == stationId)
+            .OrderByDescending(h => h.ChangedAtUtc)
+            .ThenByDescending(h => h.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public Task AddAsync(SubscriberPhoneHistory entry, CancellationToken ct = default) =>
+        _db.SubscriberPhoneHistory.AddAsync(entry, ct).AsTask();
+}
+
+public sealed class MeterReplacementRepository : IMeterReplacementRepository
+{
+    private readonly AppDbContext _db;
+
+    public MeterReplacementRepository(AppDbContext db) => _db = db;
+
+    public Task<MeterReplacement?> GetByClientUuidAsync(Guid clientUuid, CancellationToken ct = default) =>
+        _db.MeterReplacements
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.ClientUuid == clientUuid, ct);
+
+    public async Task<IReadOnlyList<MeterReplacement>> GetBySubscriberAsync(
+        long subscriberId,
+        CancellationToken ct = default) =>
+        await _db.MeterReplacements
+            .AsNoTracking()
+            .Where(m => m.SubscriberId == subscriberId)
+            .OrderByDescending(m => m.ReplacedAtUtc)
+            .ThenByDescending(m => m.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<MeterReplacement>> GetRecentByStationAsync(
+        long stationId,
+        int take,
+        CancellationToken ct = default) =>
+        await _db.MeterReplacements
+            .AsNoTracking()
+            .Where(m => m.StationId == stationId)
+            .OrderByDescending(m => m.ReplacedAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Take(take)
+            .ToListAsync(ct);
+
+    public Task AddAsync(MeterReplacement replacement, CancellationToken ct = default) =>
+        _db.MeterReplacements.AddAsync(replacement, ct).AsTask();
 }

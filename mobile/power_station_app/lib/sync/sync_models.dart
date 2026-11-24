@@ -12,10 +12,16 @@ final class SyncSucceeded extends SyncOutcome {
     required this.pushedPaymentsCount,
     required this.pulledSubscribersCount,
     required this.serverTimeUtc,
+    this.pushedPhoneUpdatesCount = 0,
+    this.pushedMeterReplacementsCount = 0,
+    this.stalePhoneUpdatesCount = 0,
   });
 
   final int pushedReadingsCount;
   final int pushedPaymentsCount;
+  final int pushedPhoneUpdatesCount;
+  final int pushedMeterReplacementsCount;
+  final int stalePhoneUpdatesCount;
   final int pulledSubscribersCount;
   final DateTime serverTimeUtc;
 }

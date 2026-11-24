@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using PowerStation.Application.Features.Admin;
 using PowerStation.Application.Features.Auth;
+using PowerStation.Application.Features.Billing;
 using PowerStation.Application.Features.Custody;
 using PowerStation.Application.Features.Subscribers;
 using PowerStation.Application.Features.Sync;
@@ -23,6 +24,9 @@ public static class DependencyInjection
 
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
+        // Billing & Anomaly Detection
+        services.AddSingleton<ConsumptionAnomalyDetector>();
+
         // Auth
         services.AddScoped<LoginHandler>();
         services.AddScoped<RefreshTokenHandler>();
@@ -40,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<CreateSubscriberHandler>();
         services.AddScoped<AddExtraFeeHandler>();
         services.AddScoped<GetSubscriberLedgerHandler>();
+        services.AddScoped<UpdateSubscriberPhoneHandler>();
+        services.AddScoped<ReplaceSubscriberMeterHandler>();
 
         // Admin
         services.AddScoped<CreateEmployeeHandler>();

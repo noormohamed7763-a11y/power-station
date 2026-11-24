@@ -2,6 +2,25 @@ using PowerStation.Domain.Enums;
 
 namespace PowerStation.Application.Features.Sync;
 
+public sealed record SyncPhoneUpdateItem(
+    Guid ClientUuid,
+    long SubscriberId,
+    string NewPhone,
+    string Reason,
+    string DeviceId,
+    DateTime ChangedAtUtc);
+
+public sealed record SyncMeterReplacementItem(
+    Guid ClientUuid,
+    long SubscriberId,
+    MeterReplacementType ReplacementType,
+    string? NewMeterNumber,
+    decimal OldMeterFinalReading,
+    decimal NewMeterInitialReading,
+    string Reason,
+    string DeviceId,
+    DateTime ReplacedAtUtc);
+
 public sealed record SyncReadingItem(
     Guid ClientUuid,
     long SubscriberId,
@@ -24,13 +43,19 @@ public sealed record SyncPaymentItem(
 
 public sealed record SyncPushCommand(
     IReadOnlyList<SyncReadingItem> Readings,
-    IReadOnlyList<SyncPaymentItem> Payments);
+    IReadOnlyList<SyncPaymentItem> Payments,
+    IReadOnlyList<SyncPhoneUpdateItem>? PhoneUpdates = null,
+    IReadOnlyList<SyncMeterReplacementItem>? MeterReplacements = null);
 
 public sealed record SyncPushResult(
     IReadOnlyList<Guid> AcknowledgedReadingUuids,
     IReadOnlyList<Guid> AcknowledgedPaymentUuids,
     IReadOnlyList<Guid> FlaggedDuplicateReadingUuids,
-    DateTime ServerTimeUtc);
+    DateTime ServerTimeUtc,
+    IReadOnlyList<Guid>? AcknowledgedPhoneUpdateUuids = null,
+    IReadOnlyList<Guid>? StalePhoneUpdateUuids = null,
+    IReadOnlyList<Guid>? AcknowledgedMeterReplacementUuids = null,
+    IReadOnlyList<Guid>? FlaggedAnomalyReadingUuids = null);
 
 public sealed record SyncPullQuery(DateTime? SinceUtc);
 
@@ -78,7 +103,9 @@ public sealed record SubscriberSyncDto(
     decimal LastMeterReading,
     long CachedBalance,
     ServiceStatus ServiceStatus,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    string? PreviousPhone = null,
+    DateTime? PhoneUpdatedAtUtc = null);
 
 public sealed record SyncPullResult(
     StationSettingsSyncDto Station,

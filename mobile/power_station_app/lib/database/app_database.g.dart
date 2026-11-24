@@ -1967,6 +1967,29 @@ class $LocalSubscribersTable extends LocalSubscribers
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _previousPhoneMeta = const VerificationMeta(
+    'previousPhone',
+  );
+  @override
+  late final GeneratedColumn<String> previousPhone = GeneratedColumn<String>(
+    'previous_phone',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phoneUpdatedAtUtcMeta = const VerificationMeta(
+    'phoneUpdatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> phoneUpdatedAtUtc =
+      GeneratedColumn<DateTime>(
+        'phone_updated_at_utc',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _meterNumberMeta = const VerificationMeta(
     'meterNumber',
   );
@@ -2032,6 +2055,8 @@ class $LocalSubscribersTable extends LocalSubscribers
     fullName,
     normalizedName,
     phone,
+    previousPhone,
+    phoneUpdatedAtUtc,
     meterNumber,
     lastMeterReading,
     cachedBalance,
@@ -2115,6 +2140,24 @@ class $LocalSubscribersTable extends LocalSubscribers
       );
     } else if (isInserting) {
       context.missing(_phoneMeta);
+    }
+    if (data.containsKey('previous_phone')) {
+      context.handle(
+        _previousPhoneMeta,
+        previousPhone.isAcceptableOrUnknown(
+          data['previous_phone']!,
+          _previousPhoneMeta,
+        ),
+      );
+    }
+    if (data.containsKey('phone_updated_at_utc')) {
+      context.handle(
+        _phoneUpdatedAtUtcMeta,
+        phoneUpdatedAtUtc.isAcceptableOrUnknown(
+          data['phone_updated_at_utc']!,
+          _phoneUpdatedAtUtcMeta,
+        ),
+      );
     }
     if (data.containsKey('meter_number')) {
       context.handle(
@@ -2212,6 +2255,14 @@ class $LocalSubscribersTable extends LocalSubscribers
         DriftSqlType.string,
         data['${effectivePrefix}phone'],
       )!,
+      previousPhone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}previous_phone'],
+      ),
+      phoneUpdatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}phone_updated_at_utc'],
+      ),
       meterNumber: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}meter_number'],
@@ -2250,6 +2301,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
   final String fullName;
   final String normalizedName;
   final String phone;
+  final String? previousPhone;
+  final DateTime? phoneUpdatedAtUtc;
   final String meterNumber;
   final double lastMeterReading;
   final int cachedBalance;
@@ -2264,6 +2317,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
     required this.fullName,
     required this.normalizedName,
     required this.phone,
+    this.previousPhone,
+    this.phoneUpdatedAtUtc,
     required this.meterNumber,
     required this.lastMeterReading,
     required this.cachedBalance,
@@ -2281,6 +2336,12 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
     map['full_name'] = Variable<String>(fullName);
     map['normalized_name'] = Variable<String>(normalizedName);
     map['phone'] = Variable<String>(phone);
+    if (!nullToAbsent || previousPhone != null) {
+      map['previous_phone'] = Variable<String>(previousPhone);
+    }
+    if (!nullToAbsent || phoneUpdatedAtUtc != null) {
+      map['phone_updated_at_utc'] = Variable<DateTime>(phoneUpdatedAtUtc);
+    }
     map['meter_number'] = Variable<String>(meterNumber);
     map['last_meter_reading'] = Variable<double>(lastMeterReading);
     map['cached_balance'] = Variable<int>(cachedBalance);
@@ -2299,6 +2360,12 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
       fullName: Value(fullName),
       normalizedName: Value(normalizedName),
       phone: Value(phone),
+      previousPhone: previousPhone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousPhone),
+      phoneUpdatedAtUtc: phoneUpdatedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phoneUpdatedAtUtc),
       meterNumber: Value(meterNumber),
       lastMeterReading: Value(lastMeterReading),
       cachedBalance: Value(cachedBalance),
@@ -2321,6 +2388,10 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
       fullName: serializer.fromJson<String>(json['fullName']),
       normalizedName: serializer.fromJson<String>(json['normalizedName']),
       phone: serializer.fromJson<String>(json['phone']),
+      previousPhone: serializer.fromJson<String?>(json['previousPhone']),
+      phoneUpdatedAtUtc: serializer.fromJson<DateTime?>(
+        json['phoneUpdatedAtUtc'],
+      ),
       meterNumber: serializer.fromJson<String>(json['meterNumber']),
       lastMeterReading: serializer.fromJson<double>(json['lastMeterReading']),
       cachedBalance: serializer.fromJson<int>(json['cachedBalance']),
@@ -2340,6 +2411,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
       'fullName': serializer.toJson<String>(fullName),
       'normalizedName': serializer.toJson<String>(normalizedName),
       'phone': serializer.toJson<String>(phone),
+      'previousPhone': serializer.toJson<String?>(previousPhone),
+      'phoneUpdatedAtUtc': serializer.toJson<DateTime?>(phoneUpdatedAtUtc),
       'meterNumber': serializer.toJson<String>(meterNumber),
       'lastMeterReading': serializer.toJson<double>(lastMeterReading),
       'cachedBalance': serializer.toJson<int>(cachedBalance),
@@ -2357,6 +2430,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
     String? fullName,
     String? normalizedName,
     String? phone,
+    Value<String?> previousPhone = const Value.absent(),
+    Value<DateTime?> phoneUpdatedAtUtc = const Value.absent(),
     String? meterNumber,
     double? lastMeterReading,
     int? cachedBalance,
@@ -2371,6 +2446,12 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
     fullName: fullName ?? this.fullName,
     normalizedName: normalizedName ?? this.normalizedName,
     phone: phone ?? this.phone,
+    previousPhone: previousPhone.present
+        ? previousPhone.value
+        : this.previousPhone,
+    phoneUpdatedAtUtc: phoneUpdatedAtUtc.present
+        ? phoneUpdatedAtUtc.value
+        : this.phoneUpdatedAtUtc,
     meterNumber: meterNumber ?? this.meterNumber,
     lastMeterReading: lastMeterReading ?? this.lastMeterReading,
     cachedBalance: cachedBalance ?? this.cachedBalance,
@@ -2393,6 +2474,12 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
           ? data.normalizedName.value
           : this.normalizedName,
       phone: data.phone.present ? data.phone.value : this.phone,
+      previousPhone: data.previousPhone.present
+          ? data.previousPhone.value
+          : this.previousPhone,
+      phoneUpdatedAtUtc: data.phoneUpdatedAtUtc.present
+          ? data.phoneUpdatedAtUtc.value
+          : this.phoneUpdatedAtUtc,
       meterNumber: data.meterNumber.present
           ? data.meterNumber.value
           : this.meterNumber,
@@ -2422,6 +2509,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
           ..write('fullName: $fullName, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('phone: $phone, ')
+          ..write('previousPhone: $previousPhone, ')
+          ..write('phoneUpdatedAtUtc: $phoneUpdatedAtUtc, ')
           ..write('meterNumber: $meterNumber, ')
           ..write('lastMeterReading: $lastMeterReading, ')
           ..write('cachedBalance: $cachedBalance, ')
@@ -2441,6 +2530,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
     fullName,
     normalizedName,
     phone,
+    previousPhone,
+    phoneUpdatedAtUtc,
     meterNumber,
     lastMeterReading,
     cachedBalance,
@@ -2459,6 +2550,8 @@ class LocalSubscriber extends DataClass implements Insertable<LocalSubscriber> {
           other.fullName == this.fullName &&
           other.normalizedName == this.normalizedName &&
           other.phone == this.phone &&
+          other.previousPhone == this.previousPhone &&
+          other.phoneUpdatedAtUtc == this.phoneUpdatedAtUtc &&
           other.meterNumber == this.meterNumber &&
           other.lastMeterReading == this.lastMeterReading &&
           other.cachedBalance == this.cachedBalance &&
@@ -2475,6 +2568,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
   final Value<String> fullName;
   final Value<String> normalizedName;
   final Value<String> phone;
+  final Value<String?> previousPhone;
+  final Value<DateTime?> phoneUpdatedAtUtc;
   final Value<String> meterNumber;
   final Value<double> lastMeterReading;
   final Value<int> cachedBalance;
@@ -2489,6 +2584,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
     this.fullName = const Value.absent(),
     this.normalizedName = const Value.absent(),
     this.phone = const Value.absent(),
+    this.previousPhone = const Value.absent(),
+    this.phoneUpdatedAtUtc = const Value.absent(),
     this.meterNumber = const Value.absent(),
     this.lastMeterReading = const Value.absent(),
     this.cachedBalance = const Value.absent(),
@@ -2504,6 +2601,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
     required String fullName,
     required String normalizedName,
     required String phone,
+    this.previousPhone = const Value.absent(),
+    this.phoneUpdatedAtUtc = const Value.absent(),
     required String meterNumber,
     required double lastMeterReading,
     required int cachedBalance,
@@ -2529,6 +2628,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
     Expression<String>? fullName,
     Expression<String>? normalizedName,
     Expression<String>? phone,
+    Expression<String>? previousPhone,
+    Expression<DateTime>? phoneUpdatedAtUtc,
     Expression<String>? meterNumber,
     Expression<double>? lastMeterReading,
     Expression<int>? cachedBalance,
@@ -2545,6 +2646,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
       if (fullName != null) 'full_name': fullName,
       if (normalizedName != null) 'normalized_name': normalizedName,
       if (phone != null) 'phone': phone,
+      if (previousPhone != null) 'previous_phone': previousPhone,
+      if (phoneUpdatedAtUtc != null) 'phone_updated_at_utc': phoneUpdatedAtUtc,
       if (meterNumber != null) 'meter_number': meterNumber,
       if (lastMeterReading != null) 'last_meter_reading': lastMeterReading,
       if (cachedBalance != null) 'cached_balance': cachedBalance,
@@ -2562,6 +2665,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
     Value<String>? fullName,
     Value<String>? normalizedName,
     Value<String>? phone,
+    Value<String?>? previousPhone,
+    Value<DateTime?>? phoneUpdatedAtUtc,
     Value<String>? meterNumber,
     Value<double>? lastMeterReading,
     Value<int>? cachedBalance,
@@ -2577,6 +2682,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
       fullName: fullName ?? this.fullName,
       normalizedName: normalizedName ?? this.normalizedName,
       phone: phone ?? this.phone,
+      previousPhone: previousPhone ?? this.previousPhone,
+      phoneUpdatedAtUtc: phoneUpdatedAtUtc ?? this.phoneUpdatedAtUtc,
       meterNumber: meterNumber ?? this.meterNumber,
       lastMeterReading: lastMeterReading ?? this.lastMeterReading,
       cachedBalance: cachedBalance ?? this.cachedBalance,
@@ -2612,6 +2719,12 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
     if (phone.present) {
       map['phone'] = Variable<String>(phone.value);
     }
+    if (previousPhone.present) {
+      map['previous_phone'] = Variable<String>(previousPhone.value);
+    }
+    if (phoneUpdatedAtUtc.present) {
+      map['phone_updated_at_utc'] = Variable<DateTime>(phoneUpdatedAtUtc.value);
+    }
     if (meterNumber.present) {
       map['meter_number'] = Variable<String>(meterNumber.value);
     }
@@ -2641,6 +2754,8 @@ class LocalSubscribersCompanion extends UpdateCompanion<LocalSubscriber> {
           ..write('fullName: $fullName, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('phone: $phone, ')
+          ..write('previousPhone: $previousPhone, ')
+          ..write('phoneUpdatedAtUtc: $phoneUpdatedAtUtc, ')
           ..write('meterNumber: $meterNumber, ')
           ..write('lastMeterReading: $lastMeterReading, ')
           ..write('cachedBalance: $cachedBalance, ')
@@ -4041,6 +4156,1262 @@ class LocalPaymentsQueueCompanion
   }
 }
 
+class $LocalPhoneUpdatesQueueTable extends LocalPhoneUpdatesQueue
+    with TableInfo<$LocalPhoneUpdatesQueueTable, LocalPhoneUpdatesQueueData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalPhoneUpdatesQueueTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _clientUuidMeta = const VerificationMeta(
+    'clientUuid',
+  );
+  @override
+  late final GeneratedColumn<String> clientUuid = GeneratedColumn<String>(
+    'client_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subscriberIdMeta = const VerificationMeta(
+    'subscriberId',
+  );
+  @override
+  late final GeneratedColumn<int> subscriberId = GeneratedColumn<int>(
+    'subscriber_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _oldPhoneMeta = const VerificationMeta(
+    'oldPhone',
+  );
+  @override
+  late final GeneratedColumn<String> oldPhone = GeneratedColumn<String>(
+    'old_phone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _newPhoneMeta = const VerificationMeta(
+    'newPhone',
+  );
+  @override
+  late final GeneratedColumn<String> newPhone = GeneratedColumn<String>(
+    'new_phone',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changedAtUtcMeta = const VerificationMeta(
+    'changedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> changedAtUtc = GeneratedColumn<DateTime>(
+    'changed_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<int> syncStatus = GeneratedColumn<int>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    clientUuid,
+    subscriberId,
+    oldPhone,
+    newPhone,
+    reason,
+    deviceId,
+    changedAtUtc,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_phone_updates_queue';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalPhoneUpdatesQueueData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('client_uuid')) {
+      context.handle(
+        _clientUuidMeta,
+        clientUuid.isAcceptableOrUnknown(data['client_uuid']!, _clientUuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clientUuidMeta);
+    }
+    if (data.containsKey('subscriber_id')) {
+      context.handle(
+        _subscriberIdMeta,
+        subscriberId.isAcceptableOrUnknown(
+          data['subscriber_id']!,
+          _subscriberIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_subscriberIdMeta);
+    }
+    if (data.containsKey('old_phone')) {
+      context.handle(
+        _oldPhoneMeta,
+        oldPhone.isAcceptableOrUnknown(data['old_phone']!, _oldPhoneMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_oldPhoneMeta);
+    }
+    if (data.containsKey('new_phone')) {
+      context.handle(
+        _newPhoneMeta,
+        newPhone.isAcceptableOrUnknown(data['new_phone']!, _newPhoneMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_newPhoneMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('changed_at_utc')) {
+      context.handle(
+        _changedAtUtcMeta,
+        changedAtUtc.isAcceptableOrUnknown(
+          data['changed_at_utc']!,
+          _changedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_changedAtUtcMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {clientUuid};
+  @override
+  LocalPhoneUpdatesQueueData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalPhoneUpdatesQueueData(
+      clientUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_uuid'],
+      )!,
+      subscriberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subscriber_id'],
+      )!,
+      oldPhone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}old_phone'],
+      )!,
+      newPhone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}new_phone'],
+      )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      changedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}changed_at_utc'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalPhoneUpdatesQueueTable createAlias(String alias) {
+    return $LocalPhoneUpdatesQueueTable(attachedDatabase, alias);
+  }
+}
+
+class LocalPhoneUpdatesQueueData extends DataClass
+    implements Insertable<LocalPhoneUpdatesQueueData> {
+  final String clientUuid;
+  final int subscriberId;
+  final String oldPhone;
+  final String newPhone;
+  final String reason;
+  final String deviceId;
+  final DateTime changedAtUtc;
+  final int syncStatus;
+  const LocalPhoneUpdatesQueueData({
+    required this.clientUuid,
+    required this.subscriberId,
+    required this.oldPhone,
+    required this.newPhone,
+    required this.reason,
+    required this.deviceId,
+    required this.changedAtUtc,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['client_uuid'] = Variable<String>(clientUuid);
+    map['subscriber_id'] = Variable<int>(subscriberId);
+    map['old_phone'] = Variable<String>(oldPhone);
+    map['new_phone'] = Variable<String>(newPhone);
+    map['reason'] = Variable<String>(reason);
+    map['device_id'] = Variable<String>(deviceId);
+    map['changed_at_utc'] = Variable<DateTime>(changedAtUtc);
+    map['sync_status'] = Variable<int>(syncStatus);
+    return map;
+  }
+
+  LocalPhoneUpdatesQueueCompanion toCompanion(bool nullToAbsent) {
+    return LocalPhoneUpdatesQueueCompanion(
+      clientUuid: Value(clientUuid),
+      subscriberId: Value(subscriberId),
+      oldPhone: Value(oldPhone),
+      newPhone: Value(newPhone),
+      reason: Value(reason),
+      deviceId: Value(deviceId),
+      changedAtUtc: Value(changedAtUtc),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory LocalPhoneUpdatesQueueData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalPhoneUpdatesQueueData(
+      clientUuid: serializer.fromJson<String>(json['clientUuid']),
+      subscriberId: serializer.fromJson<int>(json['subscriberId']),
+      oldPhone: serializer.fromJson<String>(json['oldPhone']),
+      newPhone: serializer.fromJson<String>(json['newPhone']),
+      reason: serializer.fromJson<String>(json['reason']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      changedAtUtc: serializer.fromJson<DateTime>(json['changedAtUtc']),
+      syncStatus: serializer.fromJson<int>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'clientUuid': serializer.toJson<String>(clientUuid),
+      'subscriberId': serializer.toJson<int>(subscriberId),
+      'oldPhone': serializer.toJson<String>(oldPhone),
+      'newPhone': serializer.toJson<String>(newPhone),
+      'reason': serializer.toJson<String>(reason),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'changedAtUtc': serializer.toJson<DateTime>(changedAtUtc),
+      'syncStatus': serializer.toJson<int>(syncStatus),
+    };
+  }
+
+  LocalPhoneUpdatesQueueData copyWith({
+    String? clientUuid,
+    int? subscriberId,
+    String? oldPhone,
+    String? newPhone,
+    String? reason,
+    String? deviceId,
+    DateTime? changedAtUtc,
+    int? syncStatus,
+  }) => LocalPhoneUpdatesQueueData(
+    clientUuid: clientUuid ?? this.clientUuid,
+    subscriberId: subscriberId ?? this.subscriberId,
+    oldPhone: oldPhone ?? this.oldPhone,
+    newPhone: newPhone ?? this.newPhone,
+    reason: reason ?? this.reason,
+    deviceId: deviceId ?? this.deviceId,
+    changedAtUtc: changedAtUtc ?? this.changedAtUtc,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  LocalPhoneUpdatesQueueData copyWithCompanion(
+    LocalPhoneUpdatesQueueCompanion data,
+  ) {
+    return LocalPhoneUpdatesQueueData(
+      clientUuid: data.clientUuid.present
+          ? data.clientUuid.value
+          : this.clientUuid,
+      subscriberId: data.subscriberId.present
+          ? data.subscriberId.value
+          : this.subscriberId,
+      oldPhone: data.oldPhone.present ? data.oldPhone.value : this.oldPhone,
+      newPhone: data.newPhone.present ? data.newPhone.value : this.newPhone,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      changedAtUtc: data.changedAtUtc.present
+          ? data.changedAtUtc.value
+          : this.changedAtUtc,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPhoneUpdatesQueueData(')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('subscriberId: $subscriberId, ')
+          ..write('oldPhone: $oldPhone, ')
+          ..write('newPhone: $newPhone, ')
+          ..write('reason: $reason, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('changedAtUtc: $changedAtUtc, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    clientUuid,
+    subscriberId,
+    oldPhone,
+    newPhone,
+    reason,
+    deviceId,
+    changedAtUtc,
+    syncStatus,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalPhoneUpdatesQueueData &&
+          other.clientUuid == this.clientUuid &&
+          other.subscriberId == this.subscriberId &&
+          other.oldPhone == this.oldPhone &&
+          other.newPhone == this.newPhone &&
+          other.reason == this.reason &&
+          other.deviceId == this.deviceId &&
+          other.changedAtUtc == this.changedAtUtc &&
+          other.syncStatus == this.syncStatus);
+}
+
+class LocalPhoneUpdatesQueueCompanion
+    extends UpdateCompanion<LocalPhoneUpdatesQueueData> {
+  final Value<String> clientUuid;
+  final Value<int> subscriberId;
+  final Value<String> oldPhone;
+  final Value<String> newPhone;
+  final Value<String> reason;
+  final Value<String> deviceId;
+  final Value<DateTime> changedAtUtc;
+  final Value<int> syncStatus;
+  final Value<int> rowid;
+  const LocalPhoneUpdatesQueueCompanion({
+    this.clientUuid = const Value.absent(),
+    this.subscriberId = const Value.absent(),
+    this.oldPhone = const Value.absent(),
+    this.newPhone = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.changedAtUtc = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalPhoneUpdatesQueueCompanion.insert({
+    required String clientUuid,
+    required int subscriberId,
+    required String oldPhone,
+    required String newPhone,
+    required String reason,
+    required String deviceId,
+    required DateTime changedAtUtc,
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : clientUuid = Value(clientUuid),
+       subscriberId = Value(subscriberId),
+       oldPhone = Value(oldPhone),
+       newPhone = Value(newPhone),
+       reason = Value(reason),
+       deviceId = Value(deviceId),
+       changedAtUtc = Value(changedAtUtc);
+  static Insertable<LocalPhoneUpdatesQueueData> custom({
+    Expression<String>? clientUuid,
+    Expression<int>? subscriberId,
+    Expression<String>? oldPhone,
+    Expression<String>? newPhone,
+    Expression<String>? reason,
+    Expression<String>? deviceId,
+    Expression<DateTime>? changedAtUtc,
+    Expression<int>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (clientUuid != null) 'client_uuid': clientUuid,
+      if (subscriberId != null) 'subscriber_id': subscriberId,
+      if (oldPhone != null) 'old_phone': oldPhone,
+      if (newPhone != null) 'new_phone': newPhone,
+      if (reason != null) 'reason': reason,
+      if (deviceId != null) 'device_id': deviceId,
+      if (changedAtUtc != null) 'changed_at_utc': changedAtUtc,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalPhoneUpdatesQueueCompanion copyWith({
+    Value<String>? clientUuid,
+    Value<int>? subscriberId,
+    Value<String>? oldPhone,
+    Value<String>? newPhone,
+    Value<String>? reason,
+    Value<String>? deviceId,
+    Value<DateTime>? changedAtUtc,
+    Value<int>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return LocalPhoneUpdatesQueueCompanion(
+      clientUuid: clientUuid ?? this.clientUuid,
+      subscriberId: subscriberId ?? this.subscriberId,
+      oldPhone: oldPhone ?? this.oldPhone,
+      newPhone: newPhone ?? this.newPhone,
+      reason: reason ?? this.reason,
+      deviceId: deviceId ?? this.deviceId,
+      changedAtUtc: changedAtUtc ?? this.changedAtUtc,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (clientUuid.present) {
+      map['client_uuid'] = Variable<String>(clientUuid.value);
+    }
+    if (subscriberId.present) {
+      map['subscriber_id'] = Variable<int>(subscriberId.value);
+    }
+    if (oldPhone.present) {
+      map['old_phone'] = Variable<String>(oldPhone.value);
+    }
+    if (newPhone.present) {
+      map['new_phone'] = Variable<String>(newPhone.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (changedAtUtc.present) {
+      map['changed_at_utc'] = Variable<DateTime>(changedAtUtc.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalPhoneUpdatesQueueCompanion(')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('subscriberId: $subscriberId, ')
+          ..write('oldPhone: $oldPhone, ')
+          ..write('newPhone: $newPhone, ')
+          ..write('reason: $reason, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('changedAtUtc: $changedAtUtc, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalMeterReplacementsQueueTable extends LocalMeterReplacementsQueue
+    with
+        TableInfo<
+          $LocalMeterReplacementsQueueTable,
+          LocalMeterReplacementsQueueData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalMeterReplacementsQueueTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _clientUuidMeta = const VerificationMeta(
+    'clientUuid',
+  );
+  @override
+  late final GeneratedColumn<String> clientUuid = GeneratedColumn<String>(
+    'client_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subscriberIdMeta = const VerificationMeta(
+    'subscriberId',
+  );
+  @override
+  late final GeneratedColumn<int> subscriberId = GeneratedColumn<int>(
+    'subscriber_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _oldMeterNumberMeta = const VerificationMeta(
+    'oldMeterNumber',
+  );
+  @override
+  late final GeneratedColumn<String> oldMeterNumber = GeneratedColumn<String>(
+    'old_meter_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _newMeterNumberMeta = const VerificationMeta(
+    'newMeterNumber',
+  );
+  @override
+  late final GeneratedColumn<String> newMeterNumber = GeneratedColumn<String>(
+    'new_meter_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _replacementTypeMeta = const VerificationMeta(
+    'replacementType',
+  );
+  @override
+  late final GeneratedColumn<int> replacementType = GeneratedColumn<int>(
+    'replacement_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _oldMeterFinalReadingMeta =
+      const VerificationMeta('oldMeterFinalReading');
+  @override
+  late final GeneratedColumn<double> oldMeterFinalReading =
+      GeneratedColumn<double>(
+        'old_meter_final_reading',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _newMeterInitialReadingMeta =
+      const VerificationMeta('newMeterInitialReading');
+  @override
+  late final GeneratedColumn<double> newMeterInitialReading =
+      GeneratedColumn<double>(
+        'new_meter_initial_reading',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _replacedAtUtcMeta = const VerificationMeta(
+    'replacedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> replacedAtUtc =
+      GeneratedColumn<DateTime>(
+        'replaced_at_utc',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<int> syncStatus = GeneratedColumn<int>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    clientUuid,
+    subscriberId,
+    oldMeterNumber,
+    newMeterNumber,
+    replacementType,
+    oldMeterFinalReading,
+    newMeterInitialReading,
+    reason,
+    deviceId,
+    replacedAtUtc,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_meter_replacements_queue';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalMeterReplacementsQueueData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('client_uuid')) {
+      context.handle(
+        _clientUuidMeta,
+        clientUuid.isAcceptableOrUnknown(data['client_uuid']!, _clientUuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clientUuidMeta);
+    }
+    if (data.containsKey('subscriber_id')) {
+      context.handle(
+        _subscriberIdMeta,
+        subscriberId.isAcceptableOrUnknown(
+          data['subscriber_id']!,
+          _subscriberIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_subscriberIdMeta);
+    }
+    if (data.containsKey('old_meter_number')) {
+      context.handle(
+        _oldMeterNumberMeta,
+        oldMeterNumber.isAcceptableOrUnknown(
+          data['old_meter_number']!,
+          _oldMeterNumberMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_oldMeterNumberMeta);
+    }
+    if (data.containsKey('new_meter_number')) {
+      context.handle(
+        _newMeterNumberMeta,
+        newMeterNumber.isAcceptableOrUnknown(
+          data['new_meter_number']!,
+          _newMeterNumberMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_newMeterNumberMeta);
+    }
+    if (data.containsKey('replacement_type')) {
+      context.handle(
+        _replacementTypeMeta,
+        replacementType.isAcceptableOrUnknown(
+          data['replacement_type']!,
+          _replacementTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_replacementTypeMeta);
+    }
+    if (data.containsKey('old_meter_final_reading')) {
+      context.handle(
+        _oldMeterFinalReadingMeta,
+        oldMeterFinalReading.isAcceptableOrUnknown(
+          data['old_meter_final_reading']!,
+          _oldMeterFinalReadingMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_oldMeterFinalReadingMeta);
+    }
+    if (data.containsKey('new_meter_initial_reading')) {
+      context.handle(
+        _newMeterInitialReadingMeta,
+        newMeterInitialReading.isAcceptableOrUnknown(
+          data['new_meter_initial_reading']!,
+          _newMeterInitialReadingMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_newMeterInitialReadingMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonMeta);
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('replaced_at_utc')) {
+      context.handle(
+        _replacedAtUtcMeta,
+        replacedAtUtc.isAcceptableOrUnknown(
+          data['replaced_at_utc']!,
+          _replacedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_replacedAtUtcMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {clientUuid};
+  @override
+  LocalMeterReplacementsQueueData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalMeterReplacementsQueueData(
+      clientUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_uuid'],
+      )!,
+      subscriberId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subscriber_id'],
+      )!,
+      oldMeterNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}old_meter_number'],
+      )!,
+      newMeterNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}new_meter_number'],
+      )!,
+      replacementType: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}replacement_type'],
+      )!,
+      oldMeterFinalReading: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}old_meter_final_reading'],
+      )!,
+      newMeterInitialReading: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}new_meter_initial_reading'],
+      )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      replacedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}replaced_at_utc'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalMeterReplacementsQueueTable createAlias(String alias) {
+    return $LocalMeterReplacementsQueueTable(attachedDatabase, alias);
+  }
+}
+
+class LocalMeterReplacementsQueueData extends DataClass
+    implements Insertable<LocalMeterReplacementsQueueData> {
+  final String clientUuid;
+  final int subscriberId;
+  final String oldMeterNumber;
+  final String newMeterNumber;
+  final int replacementType;
+  final double oldMeterFinalReading;
+  final double newMeterInitialReading;
+  final String reason;
+  final String deviceId;
+  final DateTime replacedAtUtc;
+  final int syncStatus;
+  const LocalMeterReplacementsQueueData({
+    required this.clientUuid,
+    required this.subscriberId,
+    required this.oldMeterNumber,
+    required this.newMeterNumber,
+    required this.replacementType,
+    required this.oldMeterFinalReading,
+    required this.newMeterInitialReading,
+    required this.reason,
+    required this.deviceId,
+    required this.replacedAtUtc,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['client_uuid'] = Variable<String>(clientUuid);
+    map['subscriber_id'] = Variable<int>(subscriberId);
+    map['old_meter_number'] = Variable<String>(oldMeterNumber);
+    map['new_meter_number'] = Variable<String>(newMeterNumber);
+    map['replacement_type'] = Variable<int>(replacementType);
+    map['old_meter_final_reading'] = Variable<double>(oldMeterFinalReading);
+    map['new_meter_initial_reading'] = Variable<double>(newMeterInitialReading);
+    map['reason'] = Variable<String>(reason);
+    map['device_id'] = Variable<String>(deviceId);
+    map['replaced_at_utc'] = Variable<DateTime>(replacedAtUtc);
+    map['sync_status'] = Variable<int>(syncStatus);
+    return map;
+  }
+
+  LocalMeterReplacementsQueueCompanion toCompanion(bool nullToAbsent) {
+    return LocalMeterReplacementsQueueCompanion(
+      clientUuid: Value(clientUuid),
+      subscriberId: Value(subscriberId),
+      oldMeterNumber: Value(oldMeterNumber),
+      newMeterNumber: Value(newMeterNumber),
+      replacementType: Value(replacementType),
+      oldMeterFinalReading: Value(oldMeterFinalReading),
+      newMeterInitialReading: Value(newMeterInitialReading),
+      reason: Value(reason),
+      deviceId: Value(deviceId),
+      replacedAtUtc: Value(replacedAtUtc),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory LocalMeterReplacementsQueueData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalMeterReplacementsQueueData(
+      clientUuid: serializer.fromJson<String>(json['clientUuid']),
+      subscriberId: serializer.fromJson<int>(json['subscriberId']),
+      oldMeterNumber: serializer.fromJson<String>(json['oldMeterNumber']),
+      newMeterNumber: serializer.fromJson<String>(json['newMeterNumber']),
+      replacementType: serializer.fromJson<int>(json['replacementType']),
+      oldMeterFinalReading: serializer.fromJson<double>(
+        json['oldMeterFinalReading'],
+      ),
+      newMeterInitialReading: serializer.fromJson<double>(
+        json['newMeterInitialReading'],
+      ),
+      reason: serializer.fromJson<String>(json['reason']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      replacedAtUtc: serializer.fromJson<DateTime>(json['replacedAtUtc']),
+      syncStatus: serializer.fromJson<int>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'clientUuid': serializer.toJson<String>(clientUuid),
+      'subscriberId': serializer.toJson<int>(subscriberId),
+      'oldMeterNumber': serializer.toJson<String>(oldMeterNumber),
+      'newMeterNumber': serializer.toJson<String>(newMeterNumber),
+      'replacementType': serializer.toJson<int>(replacementType),
+      'oldMeterFinalReading': serializer.toJson<double>(oldMeterFinalReading),
+      'newMeterInitialReading': serializer.toJson<double>(
+        newMeterInitialReading,
+      ),
+      'reason': serializer.toJson<String>(reason),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'replacedAtUtc': serializer.toJson<DateTime>(replacedAtUtc),
+      'syncStatus': serializer.toJson<int>(syncStatus),
+    };
+  }
+
+  LocalMeterReplacementsQueueData copyWith({
+    String? clientUuid,
+    int? subscriberId,
+    String? oldMeterNumber,
+    String? newMeterNumber,
+    int? replacementType,
+    double? oldMeterFinalReading,
+    double? newMeterInitialReading,
+    String? reason,
+    String? deviceId,
+    DateTime? replacedAtUtc,
+    int? syncStatus,
+  }) => LocalMeterReplacementsQueueData(
+    clientUuid: clientUuid ?? this.clientUuid,
+    subscriberId: subscriberId ?? this.subscriberId,
+    oldMeterNumber: oldMeterNumber ?? this.oldMeterNumber,
+    newMeterNumber: newMeterNumber ?? this.newMeterNumber,
+    replacementType: replacementType ?? this.replacementType,
+    oldMeterFinalReading: oldMeterFinalReading ?? this.oldMeterFinalReading,
+    newMeterInitialReading:
+        newMeterInitialReading ?? this.newMeterInitialReading,
+    reason: reason ?? this.reason,
+    deviceId: deviceId ?? this.deviceId,
+    replacedAtUtc: replacedAtUtc ?? this.replacedAtUtc,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  LocalMeterReplacementsQueueData copyWithCompanion(
+    LocalMeterReplacementsQueueCompanion data,
+  ) {
+    return LocalMeterReplacementsQueueData(
+      clientUuid: data.clientUuid.present
+          ? data.clientUuid.value
+          : this.clientUuid,
+      subscriberId: data.subscriberId.present
+          ? data.subscriberId.value
+          : this.subscriberId,
+      oldMeterNumber: data.oldMeterNumber.present
+          ? data.oldMeterNumber.value
+          : this.oldMeterNumber,
+      newMeterNumber: data.newMeterNumber.present
+          ? data.newMeterNumber.value
+          : this.newMeterNumber,
+      replacementType: data.replacementType.present
+          ? data.replacementType.value
+          : this.replacementType,
+      oldMeterFinalReading: data.oldMeterFinalReading.present
+          ? data.oldMeterFinalReading.value
+          : this.oldMeterFinalReading,
+      newMeterInitialReading: data.newMeterInitialReading.present
+          ? data.newMeterInitialReading.value
+          : this.newMeterInitialReading,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      replacedAtUtc: data.replacedAtUtc.present
+          ? data.replacedAtUtc.value
+          : this.replacedAtUtc,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMeterReplacementsQueueData(')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('subscriberId: $subscriberId, ')
+          ..write('oldMeterNumber: $oldMeterNumber, ')
+          ..write('newMeterNumber: $newMeterNumber, ')
+          ..write('replacementType: $replacementType, ')
+          ..write('oldMeterFinalReading: $oldMeterFinalReading, ')
+          ..write('newMeterInitialReading: $newMeterInitialReading, ')
+          ..write('reason: $reason, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('replacedAtUtc: $replacedAtUtc, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    clientUuid,
+    subscriberId,
+    oldMeterNumber,
+    newMeterNumber,
+    replacementType,
+    oldMeterFinalReading,
+    newMeterInitialReading,
+    reason,
+    deviceId,
+    replacedAtUtc,
+    syncStatus,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalMeterReplacementsQueueData &&
+          other.clientUuid == this.clientUuid &&
+          other.subscriberId == this.subscriberId &&
+          other.oldMeterNumber == this.oldMeterNumber &&
+          other.newMeterNumber == this.newMeterNumber &&
+          other.replacementType == this.replacementType &&
+          other.oldMeterFinalReading == this.oldMeterFinalReading &&
+          other.newMeterInitialReading == this.newMeterInitialReading &&
+          other.reason == this.reason &&
+          other.deviceId == this.deviceId &&
+          other.replacedAtUtc == this.replacedAtUtc &&
+          other.syncStatus == this.syncStatus);
+}
+
+class LocalMeterReplacementsQueueCompanion
+    extends UpdateCompanion<LocalMeterReplacementsQueueData> {
+  final Value<String> clientUuid;
+  final Value<int> subscriberId;
+  final Value<String> oldMeterNumber;
+  final Value<String> newMeterNumber;
+  final Value<int> replacementType;
+  final Value<double> oldMeterFinalReading;
+  final Value<double> newMeterInitialReading;
+  final Value<String> reason;
+  final Value<String> deviceId;
+  final Value<DateTime> replacedAtUtc;
+  final Value<int> syncStatus;
+  final Value<int> rowid;
+  const LocalMeterReplacementsQueueCompanion({
+    this.clientUuid = const Value.absent(),
+    this.subscriberId = const Value.absent(),
+    this.oldMeterNumber = const Value.absent(),
+    this.newMeterNumber = const Value.absent(),
+    this.replacementType = const Value.absent(),
+    this.oldMeterFinalReading = const Value.absent(),
+    this.newMeterInitialReading = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.replacedAtUtc = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalMeterReplacementsQueueCompanion.insert({
+    required String clientUuid,
+    required int subscriberId,
+    required String oldMeterNumber,
+    required String newMeterNumber,
+    required int replacementType,
+    required double oldMeterFinalReading,
+    required double newMeterInitialReading,
+    required String reason,
+    required String deviceId,
+    required DateTime replacedAtUtc,
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : clientUuid = Value(clientUuid),
+       subscriberId = Value(subscriberId),
+       oldMeterNumber = Value(oldMeterNumber),
+       newMeterNumber = Value(newMeterNumber),
+       replacementType = Value(replacementType),
+       oldMeterFinalReading = Value(oldMeterFinalReading),
+       newMeterInitialReading = Value(newMeterInitialReading),
+       reason = Value(reason),
+       deviceId = Value(deviceId),
+       replacedAtUtc = Value(replacedAtUtc);
+  static Insertable<LocalMeterReplacementsQueueData> custom({
+    Expression<String>? clientUuid,
+    Expression<int>? subscriberId,
+    Expression<String>? oldMeterNumber,
+    Expression<String>? newMeterNumber,
+    Expression<int>? replacementType,
+    Expression<double>? oldMeterFinalReading,
+    Expression<double>? newMeterInitialReading,
+    Expression<String>? reason,
+    Expression<String>? deviceId,
+    Expression<DateTime>? replacedAtUtc,
+    Expression<int>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (clientUuid != null) 'client_uuid': clientUuid,
+      if (subscriberId != null) 'subscriber_id': subscriberId,
+      if (oldMeterNumber != null) 'old_meter_number': oldMeterNumber,
+      if (newMeterNumber != null) 'new_meter_number': newMeterNumber,
+      if (replacementType != null) 'replacement_type': replacementType,
+      if (oldMeterFinalReading != null)
+        'old_meter_final_reading': oldMeterFinalReading,
+      if (newMeterInitialReading != null)
+        'new_meter_initial_reading': newMeterInitialReading,
+      if (reason != null) 'reason': reason,
+      if (deviceId != null) 'device_id': deviceId,
+      if (replacedAtUtc != null) 'replaced_at_utc': replacedAtUtc,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalMeterReplacementsQueueCompanion copyWith({
+    Value<String>? clientUuid,
+    Value<int>? subscriberId,
+    Value<String>? oldMeterNumber,
+    Value<String>? newMeterNumber,
+    Value<int>? replacementType,
+    Value<double>? oldMeterFinalReading,
+    Value<double>? newMeterInitialReading,
+    Value<String>? reason,
+    Value<String>? deviceId,
+    Value<DateTime>? replacedAtUtc,
+    Value<int>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return LocalMeterReplacementsQueueCompanion(
+      clientUuid: clientUuid ?? this.clientUuid,
+      subscriberId: subscriberId ?? this.subscriberId,
+      oldMeterNumber: oldMeterNumber ?? this.oldMeterNumber,
+      newMeterNumber: newMeterNumber ?? this.newMeterNumber,
+      replacementType: replacementType ?? this.replacementType,
+      oldMeterFinalReading: oldMeterFinalReading ?? this.oldMeterFinalReading,
+      newMeterInitialReading:
+          newMeterInitialReading ?? this.newMeterInitialReading,
+      reason: reason ?? this.reason,
+      deviceId: deviceId ?? this.deviceId,
+      replacedAtUtc: replacedAtUtc ?? this.replacedAtUtc,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (clientUuid.present) {
+      map['client_uuid'] = Variable<String>(clientUuid.value);
+    }
+    if (subscriberId.present) {
+      map['subscriber_id'] = Variable<int>(subscriberId.value);
+    }
+    if (oldMeterNumber.present) {
+      map['old_meter_number'] = Variable<String>(oldMeterNumber.value);
+    }
+    if (newMeterNumber.present) {
+      map['new_meter_number'] = Variable<String>(newMeterNumber.value);
+    }
+    if (replacementType.present) {
+      map['replacement_type'] = Variable<int>(replacementType.value);
+    }
+    if (oldMeterFinalReading.present) {
+      map['old_meter_final_reading'] = Variable<double>(
+        oldMeterFinalReading.value,
+      );
+    }
+    if (newMeterInitialReading.present) {
+      map['new_meter_initial_reading'] = Variable<double>(
+        newMeterInitialReading.value,
+      );
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (replacedAtUtc.present) {
+      map['replaced_at_utc'] = Variable<DateTime>(replacedAtUtc.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<int>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalMeterReplacementsQueueCompanion(')
+          ..write('clientUuid: $clientUuid, ')
+          ..write('subscriberId: $subscriberId, ')
+          ..write('oldMeterNumber: $oldMeterNumber, ')
+          ..write('newMeterNumber: $newMeterNumber, ')
+          ..write('replacementType: $replacementType, ')
+          ..write('oldMeterFinalReading: $oldMeterFinalReading, ')
+          ..write('newMeterInitialReading: $newMeterInitialReading, ')
+          ..write('reason: $reason, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('replacedAtUtc: $replacedAtUtc, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4055,9 +5426,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $LocalReadingsQueueTable(this);
   late final $LocalPaymentsQueueTable localPaymentsQueue =
       $LocalPaymentsQueueTable(this);
+  late final $LocalPhoneUpdatesQueueTable localPhoneUpdatesQueue =
+      $LocalPhoneUpdatesQueueTable(this);
+  late final $LocalMeterReplacementsQueueTable localMeterReplacementsQueue =
+      $LocalMeterReplacementsQueueTable(this);
   late final Index idxSubscribersPhone = Index(
     'idx_subscribers_phone',
     'CREATE INDEX idx_subscribers_phone ON local_subscribers (phone)',
+  );
+  late final Index idxSubscribersPreviousPhone = Index(
+    'idx_subscribers_previous_phone',
+    'CREATE INDEX idx_subscribers_previous_phone ON local_subscribers (previous_phone)',
   );
   late final Index idxSubscribersMeter = Index(
     'idx_subscribers_meter',
@@ -4079,6 +5458,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final PaymentQueueDao paymentQueueDao = PaymentQueueDao(
     this as AppDatabase,
   );
+  late final FieldHardeningDao fieldHardeningDao = FieldHardeningDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4089,7 +5471,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localSubscribers,
     localReadingsQueue,
     localPaymentsQueue,
+    localPhoneUpdatesQueue,
+    localMeterReplacementsQueue,
     idxSubscribersPhone,
+    idxSubscribersPreviousPhone,
     idxSubscribersMeter,
     idxSubscribersName,
     idxSubscribersRoute,
@@ -4970,6 +6355,8 @@ typedef $$LocalSubscribersTableCreateCompanionBuilder =
       required String fullName,
       required String normalizedName,
       required String phone,
+      Value<String?> previousPhone,
+      Value<DateTime?> phoneUpdatedAtUtc,
       required String meterNumber,
       required double lastMeterReading,
       required int cachedBalance,
@@ -4986,6 +6373,8 @@ typedef $$LocalSubscribersTableUpdateCompanionBuilder =
       Value<String> fullName,
       Value<String> normalizedName,
       Value<String> phone,
+      Value<String?> previousPhone,
+      Value<DateTime?> phoneUpdatedAtUtc,
       Value<String> meterNumber,
       Value<double> lastMeterReading,
       Value<int> cachedBalance,
@@ -5039,6 +6428,16 @@ class $$LocalSubscribersTableFilterComposer
 
   ColumnFilters<String> get phone => $composableBuilder(
     column: $table.phone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get previousPhone => $composableBuilder(
+    column: $table.previousPhone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get phoneUpdatedAtUtc => $composableBuilder(
+    column: $table.phoneUpdatedAtUtc,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5117,6 +6516,16 @@ class $$LocalSubscribersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get previousPhone => $composableBuilder(
+    column: $table.previousPhone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get phoneUpdatedAtUtc => $composableBuilder(
+    column: $table.phoneUpdatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get meterNumber => $composableBuilder(
     column: $table.meterNumber,
     builder: (column) => ColumnOrderings(column),
@@ -5181,6 +6590,16 @@ class $$LocalSubscribersTableAnnotationComposer
 
   GeneratedColumn<String> get phone =>
       $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get previousPhone => $composableBuilder(
+    column: $table.previousPhone,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get phoneUpdatedAtUtc => $composableBuilder(
+    column: $table.phoneUpdatedAtUtc,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get meterNumber => $composableBuilder(
     column: $table.meterNumber,
@@ -5253,6 +6672,8 @@ class $$LocalSubscribersTableTableManager
                 Value<String> fullName = const Value.absent(),
                 Value<String> normalizedName = const Value.absent(),
                 Value<String> phone = const Value.absent(),
+                Value<String?> previousPhone = const Value.absent(),
+                Value<DateTime?> phoneUpdatedAtUtc = const Value.absent(),
                 Value<String> meterNumber = const Value.absent(),
                 Value<double> lastMeterReading = const Value.absent(),
                 Value<int> cachedBalance = const Value.absent(),
@@ -5267,6 +6688,8 @@ class $$LocalSubscribersTableTableManager
                 fullName: fullName,
                 normalizedName: normalizedName,
                 phone: phone,
+                previousPhone: previousPhone,
+                phoneUpdatedAtUtc: phoneUpdatedAtUtc,
                 meterNumber: meterNumber,
                 lastMeterReading: lastMeterReading,
                 cachedBalance: cachedBalance,
@@ -5283,6 +6706,8 @@ class $$LocalSubscribersTableTableManager
                 required String fullName,
                 required String normalizedName,
                 required String phone,
+                Value<String?> previousPhone = const Value.absent(),
+                Value<DateTime?> phoneUpdatedAtUtc = const Value.absent(),
                 required String meterNumber,
                 required double lastMeterReading,
                 required int cachedBalance,
@@ -5297,6 +6722,8 @@ class $$LocalSubscribersTableTableManager
                 fullName: fullName,
                 normalizedName: normalizedName,
                 phone: phone,
+                previousPhone: previousPhone,
+                phoneUpdatedAtUtc: phoneUpdatedAtUtc,
                 meterNumber: meterNumber,
                 lastMeterReading: lastMeterReading,
                 cachedBalance: cachedBalance,
@@ -6016,6 +7443,641 @@ typedef $$LocalPaymentsQueueTableProcessedTableManager =
       LocalPaymentsQueueData,
       PrefetchHooks Function()
     >;
+typedef $$LocalPhoneUpdatesQueueTableCreateCompanionBuilder =
+    LocalPhoneUpdatesQueueCompanion Function({
+      required String clientUuid,
+      required int subscriberId,
+      required String oldPhone,
+      required String newPhone,
+      required String reason,
+      required String deviceId,
+      required DateTime changedAtUtc,
+      Value<int> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$LocalPhoneUpdatesQueueTableUpdateCompanionBuilder =
+    LocalPhoneUpdatesQueueCompanion Function({
+      Value<String> clientUuid,
+      Value<int> subscriberId,
+      Value<String> oldPhone,
+      Value<String> newPhone,
+      Value<String> reason,
+      Value<String> deviceId,
+      Value<DateTime> changedAtUtc,
+      Value<int> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$LocalPhoneUpdatesQueueTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalPhoneUpdatesQueueTable> {
+  $$LocalPhoneUpdatesQueueTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get oldPhone => $composableBuilder(
+    column: $table.oldPhone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get newPhone => $composableBuilder(
+    column: $table.newPhone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get changedAtUtc => $composableBuilder(
+    column: $table.changedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalPhoneUpdatesQueueTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalPhoneUpdatesQueueTable> {
+  $$LocalPhoneUpdatesQueueTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get oldPhone => $composableBuilder(
+    column: $table.oldPhone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get newPhone => $composableBuilder(
+    column: $table.newPhone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get changedAtUtc => $composableBuilder(
+    column: $table.changedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalPhoneUpdatesQueueTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalPhoneUpdatesQueueTable> {
+  $$LocalPhoneUpdatesQueueTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get oldPhone =>
+      $composableBuilder(column: $table.oldPhone, builder: (column) => column);
+
+  GeneratedColumn<String> get newPhone =>
+      $composableBuilder(column: $table.newPhone, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get changedAtUtc => $composableBuilder(
+    column: $table.changedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalPhoneUpdatesQueueTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalPhoneUpdatesQueueTable,
+          LocalPhoneUpdatesQueueData,
+          $$LocalPhoneUpdatesQueueTableFilterComposer,
+          $$LocalPhoneUpdatesQueueTableOrderingComposer,
+          $$LocalPhoneUpdatesQueueTableAnnotationComposer,
+          $$LocalPhoneUpdatesQueueTableCreateCompanionBuilder,
+          $$LocalPhoneUpdatesQueueTableUpdateCompanionBuilder,
+          (
+            LocalPhoneUpdatesQueueData,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalPhoneUpdatesQueueTable,
+              LocalPhoneUpdatesQueueData
+            >,
+          ),
+          LocalPhoneUpdatesQueueData,
+          PrefetchHooks Function()
+        > {
+  $$LocalPhoneUpdatesQueueTableTableManager(
+    _$AppDatabase db,
+    $LocalPhoneUpdatesQueueTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalPhoneUpdatesQueueTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LocalPhoneUpdatesQueueTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalPhoneUpdatesQueueTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> clientUuid = const Value.absent(),
+                Value<int> subscriberId = const Value.absent(),
+                Value<String> oldPhone = const Value.absent(),
+                Value<String> newPhone = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<DateTime> changedAtUtc = const Value.absent(),
+                Value<int> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPhoneUpdatesQueueCompanion(
+                clientUuid: clientUuid,
+                subscriberId: subscriberId,
+                oldPhone: oldPhone,
+                newPhone: newPhone,
+                reason: reason,
+                deviceId: deviceId,
+                changedAtUtc: changedAtUtc,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String clientUuid,
+                required int subscriberId,
+                required String oldPhone,
+                required String newPhone,
+                required String reason,
+                required String deviceId,
+                required DateTime changedAtUtc,
+                Value<int> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalPhoneUpdatesQueueCompanion.insert(
+                clientUuid: clientUuid,
+                subscriberId: subscriberId,
+                oldPhone: oldPhone,
+                newPhone: newPhone,
+                reason: reason,
+                deviceId: deviceId,
+                changedAtUtc: changedAtUtc,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalPhoneUpdatesQueueTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalPhoneUpdatesQueueTable,
+      LocalPhoneUpdatesQueueData,
+      $$LocalPhoneUpdatesQueueTableFilterComposer,
+      $$LocalPhoneUpdatesQueueTableOrderingComposer,
+      $$LocalPhoneUpdatesQueueTableAnnotationComposer,
+      $$LocalPhoneUpdatesQueueTableCreateCompanionBuilder,
+      $$LocalPhoneUpdatesQueueTableUpdateCompanionBuilder,
+      (
+        LocalPhoneUpdatesQueueData,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalPhoneUpdatesQueueTable,
+          LocalPhoneUpdatesQueueData
+        >,
+      ),
+      LocalPhoneUpdatesQueueData,
+      PrefetchHooks Function()
+    >;
+typedef $$LocalMeterReplacementsQueueTableCreateCompanionBuilder =
+    LocalMeterReplacementsQueueCompanion Function({
+      required String clientUuid,
+      required int subscriberId,
+      required String oldMeterNumber,
+      required String newMeterNumber,
+      required int replacementType,
+      required double oldMeterFinalReading,
+      required double newMeterInitialReading,
+      required String reason,
+      required String deviceId,
+      required DateTime replacedAtUtc,
+      Value<int> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$LocalMeterReplacementsQueueTableUpdateCompanionBuilder =
+    LocalMeterReplacementsQueueCompanion Function({
+      Value<String> clientUuid,
+      Value<int> subscriberId,
+      Value<String> oldMeterNumber,
+      Value<String> newMeterNumber,
+      Value<int> replacementType,
+      Value<double> oldMeterFinalReading,
+      Value<double> newMeterInitialReading,
+      Value<String> reason,
+      Value<String> deviceId,
+      Value<DateTime> replacedAtUtc,
+      Value<int> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$LocalMeterReplacementsQueueTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalMeterReplacementsQueueTable> {
+  $$LocalMeterReplacementsQueueTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get oldMeterNumber => $composableBuilder(
+    column: $table.oldMeterNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get newMeterNumber => $composableBuilder(
+    column: $table.newMeterNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get replacementType => $composableBuilder(
+    column: $table.replacementType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get oldMeterFinalReading => $composableBuilder(
+    column: $table.oldMeterFinalReading,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get newMeterInitialReading => $composableBuilder(
+    column: $table.newMeterInitialReading,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get replacedAtUtc => $composableBuilder(
+    column: $table.replacedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalMeterReplacementsQueueTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalMeterReplacementsQueueTable> {
+  $$LocalMeterReplacementsQueueTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get oldMeterNumber => $composableBuilder(
+    column: $table.oldMeterNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get newMeterNumber => $composableBuilder(
+    column: $table.newMeterNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get replacementType => $composableBuilder(
+    column: $table.replacementType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get oldMeterFinalReading => $composableBuilder(
+    column: $table.oldMeterFinalReading,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get newMeterInitialReading => $composableBuilder(
+    column: $table.newMeterInitialReading,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get replacedAtUtc => $composableBuilder(
+    column: $table.replacedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalMeterReplacementsQueueTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalMeterReplacementsQueueTable> {
+  $$LocalMeterReplacementsQueueTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get clientUuid => $composableBuilder(
+    column: $table.clientUuid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get subscriberId => $composableBuilder(
+    column: $table.subscriberId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get oldMeterNumber => $composableBuilder(
+    column: $table.oldMeterNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get newMeterNumber => $composableBuilder(
+    column: $table.newMeterNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get replacementType => $composableBuilder(
+    column: $table.replacementType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get oldMeterFinalReading => $composableBuilder(
+    column: $table.oldMeterFinalReading,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get newMeterInitialReading => $composableBuilder(
+    column: $table.newMeterInitialReading,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get replacedAtUtc => $composableBuilder(
+    column: $table.replacedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$LocalMeterReplacementsQueueTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalMeterReplacementsQueueTable,
+          LocalMeterReplacementsQueueData,
+          $$LocalMeterReplacementsQueueTableFilterComposer,
+          $$LocalMeterReplacementsQueueTableOrderingComposer,
+          $$LocalMeterReplacementsQueueTableAnnotationComposer,
+          $$LocalMeterReplacementsQueueTableCreateCompanionBuilder,
+          $$LocalMeterReplacementsQueueTableUpdateCompanionBuilder,
+          (
+            LocalMeterReplacementsQueueData,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalMeterReplacementsQueueTable,
+              LocalMeterReplacementsQueueData
+            >,
+          ),
+          LocalMeterReplacementsQueueData,
+          PrefetchHooks Function()
+        > {
+  $$LocalMeterReplacementsQueueTableTableManager(
+    _$AppDatabase db,
+    $LocalMeterReplacementsQueueTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalMeterReplacementsQueueTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$LocalMeterReplacementsQueueTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$LocalMeterReplacementsQueueTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> clientUuid = const Value.absent(),
+                Value<int> subscriberId = const Value.absent(),
+                Value<String> oldMeterNumber = const Value.absent(),
+                Value<String> newMeterNumber = const Value.absent(),
+                Value<int> replacementType = const Value.absent(),
+                Value<double> oldMeterFinalReading = const Value.absent(),
+                Value<double> newMeterInitialReading = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<DateTime> replacedAtUtc = const Value.absent(),
+                Value<int> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMeterReplacementsQueueCompanion(
+                clientUuid: clientUuid,
+                subscriberId: subscriberId,
+                oldMeterNumber: oldMeterNumber,
+                newMeterNumber: newMeterNumber,
+                replacementType: replacementType,
+                oldMeterFinalReading: oldMeterFinalReading,
+                newMeterInitialReading: newMeterInitialReading,
+                reason: reason,
+                deviceId: deviceId,
+                replacedAtUtc: replacedAtUtc,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String clientUuid,
+                required int subscriberId,
+                required String oldMeterNumber,
+                required String newMeterNumber,
+                required int replacementType,
+                required double oldMeterFinalReading,
+                required double newMeterInitialReading,
+                required String reason,
+                required String deviceId,
+                required DateTime replacedAtUtc,
+                Value<int> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalMeterReplacementsQueueCompanion.insert(
+                clientUuid: clientUuid,
+                subscriberId: subscriberId,
+                oldMeterNumber: oldMeterNumber,
+                newMeterNumber: newMeterNumber,
+                replacementType: replacementType,
+                oldMeterFinalReading: oldMeterFinalReading,
+                newMeterInitialReading: newMeterInitialReading,
+                reason: reason,
+                deviceId: deviceId,
+                replacedAtUtc: replacedAtUtc,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalMeterReplacementsQueueTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalMeterReplacementsQueueTable,
+      LocalMeterReplacementsQueueData,
+      $$LocalMeterReplacementsQueueTableFilterComposer,
+      $$LocalMeterReplacementsQueueTableOrderingComposer,
+      $$LocalMeterReplacementsQueueTableAnnotationComposer,
+      $$LocalMeterReplacementsQueueTableCreateCompanionBuilder,
+      $$LocalMeterReplacementsQueueTableUpdateCompanionBuilder,
+      (
+        LocalMeterReplacementsQueueData,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalMeterReplacementsQueueTable,
+          LocalMeterReplacementsQueueData
+        >,
+      ),
+      LocalMeterReplacementsQueueData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6033,4 +8095,15 @@ class $AppDatabaseManager {
       $$LocalReadingsQueueTableTableManager(_db, _db.localReadingsQueue);
   $$LocalPaymentsQueueTableTableManager get localPaymentsQueue =>
       $$LocalPaymentsQueueTableTableManager(_db, _db.localPaymentsQueue);
+  $$LocalPhoneUpdatesQueueTableTableManager get localPhoneUpdatesQueue =>
+      $$LocalPhoneUpdatesQueueTableTableManager(
+        _db,
+        _db.localPhoneUpdatesQueue,
+      );
+  $$LocalMeterReplacementsQueueTableTableManager
+  get localMeterReplacementsQueue =>
+      $$LocalMeterReplacementsQueueTableTableManager(
+        _db,
+        _db.localMeterReplacementsQueue,
+      );
 }

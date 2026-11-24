@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/adaptive_master_detail_layout.dart';
 import '../../../core/widgets/field_action_button.dart';
+import '../../../core/widgets/previous_phone_match_badge.dart';
 import '../../../core/widgets/rial_amount_text.dart';
 import '../../../core/widgets/section_card.dart';
 import '../../../database/app_database.dart';
@@ -133,6 +134,8 @@ final class _QuickCollectionScreenState extends ConsumerState<QuickCollectionScr
                                         'عداد: ${sub.meterNumber}  •  ${sub.phone}',
                                         style: AppTypography.numericSmall,
                                       ),
+                                      if (state.matchedByPreviousPhoneIds.contains(sub.id))
+                                        PreviousPhoneMatchBadge(currentPhone: sub.phone),
                                     ],
                                   ),
                                 ),

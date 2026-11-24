@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/domain_enums.dart';
 import '../../../core/extensions/currency_extensions.dart';
 import '../../../core/extensions/yemeni_string_extensions.dart';
+import '../../../core/tariff/local_anomaly_detector.dart';
 import '../../../core/tariff/local_tariff_engine.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/rial_amount_text.dart';
 import '../../../database/app_database.dart';
 import '../../collection/presentation/collection_controller.dart';
 import 'field_reading_controller.dart';
+import 'meter_replacement_dialog.dart';
 
 typedef StreetCollectionCallback = void Function(
   int subscriberId,
@@ -214,13 +216,16 @@ final class _ReadingEntrySheet extends ConsumerStatefulWidget {
 
 final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
   final TextEditingController _readingController = TextEditingController();
+  late LocalSubscriber _activeSubscriber;
   ReadingStatus _status = ReadingStatus.normal;
   LocalTariffResult? _preview;
+  LocalAnomalyEvaluation? _anomalyEvaluation;
   String? _validationError;
 
   @override
   void initState() {
     super.initState();
+    _activeSubscriber = widget.subscriber;
     _recomputePreview();
   }
 
@@ -235,40 +240,64 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
     return double.tryParse(ascii);
   }
 
+  Future<void> _openMeterReplacement() async {
+    final LocalSubscriber? updated = await MeterReplacementDialog.show(
+      context,
+      subscriber: _activeSubscriber,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _activeSubscriber = updated;
+        _validationError = null;
+      });
+      await _recomputePreview();
+    }
+  }
+
   Future<void> _recomputePreview() async {
     final double? parsed = _parseNumber(_readingController.text);
     if (_status == ReadingStatus.normal) {
       if (parsed == null) {
         setState(() {
           _preview = null;
+          _anomalyEvaluation = null;
           _validationError = null;
         });
         return;
       }
-      if (parsed < widget.subscriber.lastMeterReading) {
+      if (parsed < _activeSubscriber.lastMeterReading) {
         setState(() {
           _preview = null;
+          _anomalyEvaluation = null;
           _validationError = 'القراءة الحالية لا يمكن أن تكون أقل من القراءة السابقة.';
         });
         return;
       }
     }
 
-    final double effectiveCurrent =
-        _status == ReadingStatus.normal ? (parsed ?? widget.subscriber.lastMeterReading) : widget.subscriber.lastMeterReading;
+    final double effectiveCurrent = _status == ReadingStatus.normal
+        ? (parsed ?? _activeSubscriber.lastMeterReading)
+        : _activeSubscriber.lastMeterReading;
     final double? estimated = _status == ReadingStatus.faultyMeter ? (parsed ?? 0) : null;
 
-    final LocalTariffResult result =
-        await ref.read(fieldReadingControllerProvider.notifier).previewBill(
-              subscriber: widget.subscriber,
-              currentReading: effectiveCurrent,
-              status: _status,
-              estimatedConsumption: estimated,
-            );
+    final FieldReadingController controller = ref.read(fieldReadingControllerProvider.notifier);
+    final LocalTariffResult result = await controller.previewBill(
+      subscriber: _activeSubscriber,
+      currentReading: effectiveCurrent,
+      status: _status,
+      estimatedConsumption: estimated,
+    );
+
+    final LocalAnomalyEvaluation anomaly = await controller.evaluateAnomaly(
+      subscriber: _activeSubscriber,
+      currentReading: effectiveCurrent,
+      status: _status,
+    );
 
     if (mounted) {
       setState(() {
         _preview = result;
+        _anomalyEvaluation = anomaly;
         _validationError = null;
       });
     }
@@ -277,19 +306,23 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
   Future<void> _save({required bool collectAfter}) async {
     final double? parsed = _parseNumber(_readingController.text);
     if (_status == ReadingStatus.normal &&
-        (parsed == null || parsed < widget.subscriber.lastMeterReading)) {
-      setState(() => _validationError = 'يرجى إدخال قراءة حالية صحيحة أكبر من أو تساوي القراءة السابقة.');
+        (parsed == null || parsed < _activeSubscriber.lastMeterReading)) {
+      setState(
+        () => _validationError =
+            'يرجى إدخال قراءة حالية صحيحة أكبر من أو تساوي القراءة السابقة.',
+      );
       return;
     }
 
     final LocalReadingsQueueData? saved =
         await ref.read(fieldReadingControllerProvider.notifier).submitReading(
-              subscriber: widget.subscriber,
+              subscriber: _activeSubscriber,
               currentReading: _status == ReadingStatus.normal
                   ? parsed!
-                  : widget.subscriber.lastMeterReading,
+                  : _activeSubscriber.lastMeterReading,
               status: _status,
-              estimatedConsumption: _status == ReadingStatus.faultyMeter ? (parsed ?? 0) : null,
+              estimatedConsumption:
+                  _status == ReadingStatus.faultyMeter ? (parsed ?? 0) : null,
             );
 
     if (saved == null || !mounted) {
@@ -300,7 +333,7 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
 
     if (collectAfter && widget.onCollectImmediately != null) {
       widget.onCollectImmediately!(
-        widget.subscriber.id,
+        _activeSubscriber.id,
         StreetReadingSnapshot(
           previousReading: saved.previousReading,
           currentReading: saved.currentReading,
@@ -315,10 +348,9 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
     final bool isSubmitting = ref.watch(fieldReadingControllerProvider).isSubmitting;
     final double? parsed = _parseNumber(_readingController.text);
     final double consumption = switch (_status) {
-      ReadingStatus.normal =>
-        parsed != null && parsed >= widget.subscriber.lastMeterReading
-            ? parsed - widget.subscriber.lastMeterReading
-            : 0,
+      ReadingStatus.normal => parsed != null && parsed >= _activeSubscriber.lastMeterReading
+          ? parsed - _activeSubscriber.lastMeterReading
+          : 0,
       ReadingStatus.closedHouse => 0,
       ReadingStatus.faultyMeter => parsed ?? 0,
     };
@@ -335,17 +367,40 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(widget.subscriber.fullName, style: AppTypography.displayTitle),
-            Text(
-              'عداد: ${widget.subscriber.meterNumber}  •  القراءة السابقة: ${widget.subscriber.lastMeterReading.toStringAsFixed(2)} ك.و',
-              style: AppTypography.numericSmall,
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(_activeSubscriber.fullName, style: AppTypography.displayTitle),
+                      Text(
+                        'عداد: ${_activeSubscriber.meterNumber}  •  القراءة السابقة: ${_activeSubscriber.lastMeterReading.toStringAsFixed(2)} ك.و',
+                        style: AppTypography.numericSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 42),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  onPressed: isSubmitting ? null : _openMeterReplacement,
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: const Text('تبديل / تصفير العداد'),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
             SegmentedButton<ReadingStatus>(
               segments: const <ButtonSegment<ReadingStatus>>[
-                ButtonSegment<ReadingStatus>(value: ReadingStatus.normal, label: Text('قراءة طبيعية')),
-                ButtonSegment<ReadingStatus>(value: ReadingStatus.closedHouse, label: Text('منزل مغلق')),
-                ButtonSegment<ReadingStatus>(value: ReadingStatus.faultyMeter, label: Text('عداد تالف')),
+                ButtonSegment<ReadingStatus>(
+                    value: ReadingStatus.normal, label: Text('قراءة طبيعية')),
+                ButtonSegment<ReadingStatus>(
+                    value: ReadingStatus.closedHouse, label: Text('منزل مغلق')),
+                ButtonSegment<ReadingStatus>(
+                    value: ReadingStatus.faultyMeter, label: Text('عداد تالف')),
               ],
               selected: <ReadingStatus>{_status},
               onSelectionChanged: (Set<ReadingStatus> selection) {
@@ -356,7 +411,9 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
             const SizedBox(height: 14),
             if (_status != ReadingStatus.closedHouse) ...<Widget>[
               Text(
-                _status == ReadingStatus.normal ? 'القراءة الحالية (ك.و)' : 'الاستهلاك التقديري (ك.و)',
+                _status == ReadingStatus.normal
+                    ? 'القراءة الحالية (ك.و)'
+                    : 'الاستهلاك التقديري (ك.و)',
                 style: AppTypography.fieldLabel,
               ),
               const SizedBox(height: 6),
@@ -367,7 +424,7 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
                 style: AppTypography.amountMedium,
                 decoration: InputDecoration(
                   hintText: _status == ReadingStatus.normal
-                      ? 'أكبر من أو تساوي ${widget.subscriber.lastMeterReading.toStringAsFixed(2)}'
+                      ? 'أكبر من أو تساوي ${_activeSubscriber.lastMeterReading.toStringAsFixed(2)}'
                       : 'متوسط آخر 4 قراءات',
                 ),
               ),
@@ -379,6 +436,36 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
                 style: AppTypography.bodySecondary.copyWith(
                   color: AppColors.danger,
                   fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            if (_anomalyEvaluation != null &&
+                _anomalyEvaluation!.hasAnomaly &&
+                _anomalyEvaluation!.arabicWarning != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.warningTint,
+                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  border: Border.all(color: AppColors.warning, width: 1),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Icon(Icons.warning_amber_rounded,
+                        color: AppColors.warning, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _anomalyEvaluation!.arabicWarning!,
+                        style: AppTypography.bodySecondary.copyWith(
+                          color: AppColors.warning,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -404,7 +491,8 @@ final class _ReadingEntrySheetState extends ConsumerState<_ReadingEntrySheet> {
                     ),
                     _previewRow(
                       'الرصيد الجديد:',
-                      (widget.subscriber.cachedBalance + _preview!.totalInvoiceAmount).toYemeniRial(),
+                      (_activeSubscriber.cachedBalance + _preview!.totalInvoiceAmount)
+                          .toYemeniRial(),
                       bold: true,
                     ),
                   ],

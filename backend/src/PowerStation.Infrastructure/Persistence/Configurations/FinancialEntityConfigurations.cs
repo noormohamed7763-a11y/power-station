@@ -17,10 +17,14 @@ public sealed class MeterReadingConfiguration : IEntityTypeConfiguration<MeterRe
         builder.Property(r => r.CurrentReading).HasPrecision(12, 2).IsRequired();
         builder.Property(r => r.Consumption).HasPrecision(12, 2).IsRequired();
         builder.Property(r => r.ReadingStatus).HasConversion<byte>().IsRequired();
+        builder.Property(r => r.AnomalyType).HasConversion<byte>().IsRequired();
+        builder.Property(r => r.AnomalyNotes).HasMaxLength(500);
         builder.Property(r => r.Notes).HasMaxLength(500);
 
         builder.HasIndex(r => r.ClientUuid).IsUnique();
         builder.HasIndex(r => new { r.StationId, r.SubscriberId, r.BillingCycleId });
+        builder.HasIndex(r => new { r.StationId, r.AnomalyType, r.ReadAtUtc })
+            .IsDescending(false, false, true);
     }
 }
 

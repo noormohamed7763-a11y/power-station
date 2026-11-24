@@ -82,7 +82,8 @@ public sealed class SyncPullHandler
         {
             subscriberDtos.Add(new SubscriberSyncDto(
                 s.Id, s.ZoneId, s.SubscriptionPlanId, s.RouteSequence, s.FullName, s.NormalizedName,
-                s.Phone, s.MeterNumber, s.LastMeterReading, s.CachedBalance, s.ServiceStatus, s.UpdatedAt));
+                s.Phone, s.MeterNumber, s.LastMeterReading, s.CachedBalance, s.ServiceStatus, s.UpdatedAt,
+                s.PreviousPhone, s.PhoneUpdatedAtUtc));
         }
 
         var result = new SyncPullResult(

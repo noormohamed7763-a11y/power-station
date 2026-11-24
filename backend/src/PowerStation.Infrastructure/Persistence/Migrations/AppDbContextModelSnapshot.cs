@@ -192,6 +192,13 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("AnomalyNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("AnomalyType")
+                        .HasColumnType("tinyint");
+
                     b.Property<long>("BillingCycleId")
                         .HasColumnType("bigint");
 
@@ -242,9 +249,80 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClientUuid")
                         .IsUnique();
 
+                    b.HasIndex("StationId", "AnomalyType", "ReadAtUtc")
+                        .IsDescending(false, false, true);
+
                     b.HasIndex("StationId", "SubscriberId", "BillingCycleId");
 
                     b.ToTable("MeterReadings", (string)null);
+                });
+
+            modelBuilder.Entity("PowerStation.Domain.Entities.MeterReplacement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ClientUuid")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("NewMeterInitialReading")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("NewMeterNumber")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<decimal>("OldMeterFinalReading")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("OldMeterNumber")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ReplacedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("ReplacedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("ReplacementType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("StationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SubscriberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientUuid")
+                        .IsUnique();
+
+                    b.HasIndex("StationId", "SubscriberId", "ReplacedAtUtc")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("MeterReplacements", (string)null);
                 });
 
             modelBuilder.Entity("PowerStation.Domain.Entities.Payment", b =>
@@ -415,6 +493,14 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("PhoneUpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PreviousPhone")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
                     b.Property<int>("RouteSequence")
                         .HasColumnType("int");
 
@@ -442,9 +528,70 @@ namespace PowerStation.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StationId", "Phone");
 
+                    b.HasIndex("StationId", "PreviousPhone");
+
                     b.HasIndex("StationId", "ZoneId", "RouteSequence");
 
                     b.ToTable("Subscribers", (string)null);
+                });
+
+            modelBuilder.Entity("PowerStation.Domain.Entities.SubscriberPhoneHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("ChangedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ClientUuid")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NewPhone")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("OldPhone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<long>("StationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SubscriberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("SyncedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientUuid")
+                        .IsUnique();
+
+                    b.HasIndex("StationId", "SubscriberId", "ChangedAtUtc")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("SubscriberPhoneHistory", (string)null);
                 });
 
             modelBuilder.Entity("PowerStation.Domain.Entities.SubscriptionPlan", b =>

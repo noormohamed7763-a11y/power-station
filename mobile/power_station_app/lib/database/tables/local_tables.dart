@@ -50,6 +50,7 @@ class LocalSubscriptionPlans extends Table {
 }
 
 @TableIndex(name: 'idx_subscribers_phone', columns: {#phone})
+@TableIndex(name: 'idx_subscribers_previous_phone', columns: {#previousPhone})
 @TableIndex(name: 'idx_subscribers_meter', columns: {#meterNumber})
 @TableIndex(name: 'idx_subscribers_name', columns: {#normalizedName})
 @TableIndex(name: 'idx_subscribers_route', columns: {#zoneId, #routeSequence})
@@ -65,6 +66,8 @@ class LocalSubscribers extends Table {
   TextColumn get fullName => text()();
   TextColumn get normalizedName => text()();
   TextColumn get phone => text()();
+  TextColumn get previousPhone => text().nullable()();
+  DateTimeColumn get phoneUpdatedAtUtc => dateTime().nullable()();
   TextColumn get meterNumber => text()();
   RealColumn get lastMeterReading => real()();
   IntColumn get cachedBalance => integer()();
@@ -113,4 +116,41 @@ class LocalPaymentsQueue extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {clientReceiptUuid};
+}
+
+class LocalPhoneUpdatesQueue extends Table {
+  @override
+  String get tableName => 'local_phone_updates_queue';
+
+  TextColumn get clientUuid => text()();
+  IntColumn get subscriberId => integer()();
+  TextColumn get oldPhone => text()();
+  TextColumn get newPhone => text()();
+  TextColumn get reason => text()();
+  TextColumn get deviceId => text()();
+  DateTimeColumn get changedAtUtc => dateTime()();
+  IntColumn get syncStatus => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {clientUuid};
+}
+
+class LocalMeterReplacementsQueue extends Table {
+  @override
+  String get tableName => 'local_meter_replacements_queue';
+
+  TextColumn get clientUuid => text()();
+  IntColumn get subscriberId => integer()();
+  TextColumn get oldMeterNumber => text()();
+  TextColumn get newMeterNumber => text()();
+  IntColumn get replacementType => integer()();
+  RealColumn get oldMeterFinalReading => real()();
+  RealColumn get newMeterInitialReading => real()();
+  TextColumn get reason => text()();
+  TextColumn get deviceId => text()();
+  DateTimeColumn get replacedAtUtc => dateTime()();
+  IntColumn get syncStatus => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {clientUuid};
 }

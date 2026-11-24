@@ -21,6 +21,13 @@ public sealed class AdminDashboardTests
         var paymentRepo = Substitute.For<IPaymentRepository>();
         var subscriberRepo = Substitute.For<ISubscriberRepository>();
         var invoiceRepo = Substitute.For<IInvoiceRepository>();
+        var readingRepo = Substitute.For<IMeterReadingRepository>();
+        var phoneHistoryRepo = Substitute.For<ISubscriberPhoneHistoryRepository>();
+        var meterReplacementRepo = Substitute.For<IMeterReplacementRepository>();
+
+        readingRepo.GetRecentAnomaliesByStationAsync(1L, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        phoneHistoryRepo.GetRecentByStationAsync(1L, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
+        meterReplacementRepo.GetRecentByStationAsync(1L, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
 
         tenant.StationId.Returns(1L);
         tenant.UserId.Returns(1L);
@@ -67,7 +74,9 @@ public sealed class AdminDashboardTests
         invoiceRepo.GetUnpaidOverdueWeeksByStationAsync(1L, Arg.Any<CancellationToken>())
             .Returns(new Dictionary<long, int> { [10L] = 1, [11L] = 3, [12L] = 2, [13L] = 5 });
 
-        var handler = new GetAdminDashboardHandler(tenant, stationRepo, userRepo, paymentRepo, subscriberRepo, invoiceRepo);
+        var handler = new GetAdminDashboardHandler(
+            tenant, stationRepo, userRepo, paymentRepo, subscriberRepo, invoiceRepo,
+            readingRepo, phoneHistoryRepo, meterReplacementRepo);
         var result = await handler.HandleAsync();
 
         result.IsSuccess.Should().BeTrue();
@@ -95,7 +104,10 @@ public sealed class AdminDashboardTests
             Substitute.For<IUserRepository>(),
             Substitute.For<IPaymentRepository>(),
             Substitute.For<ISubscriberRepository>(),
-            Substitute.For<IInvoiceRepository>());
+            Substitute.For<IInvoiceRepository>(),
+            Substitute.For<IMeterReadingRepository>(),
+            Substitute.For<ISubscriberPhoneHistoryRepository>(),
+            Substitute.For<IMeterReplacementRepository>());
 
         var result = await handler.HandleAsync();
 

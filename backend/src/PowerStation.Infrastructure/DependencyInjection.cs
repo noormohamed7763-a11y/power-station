@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<ILedgerRepository, LedgerRepository>();
         services.AddScoped<ICashSettlementRepository, CashSettlementRepository>();
+        services.AddScoped<ISubscriberPhoneHistoryRepository, SubscriberPhoneHistoryRepository>();
+        services.AddScoped<IMeterReplacementRepository, MeterReplacementRepository>();
 
         // Security & System Services
         var jwtSection = configuration.GetSection(JwtOptions.SectionName);

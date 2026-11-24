@@ -73,6 +73,12 @@ public sealed class AdminController : ApiControllerBase
         CancellationToken ct) =>
         FromResult(await _manageBillingCycleHandler.OpenAsync(command, ct));
 
+    [HttpPost("cycles/{id:long}/close")]
+    public async Task<IActionResult> CloseCycle(long id, CancellationToken ct) =>
+        FromResult(await _manageBillingCycleHandler.CloseAsync(
+            new CloseBillingCycleCommand(id),
+            ct));
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> GetDashboard(CancellationToken ct) =>
         FromResult(await _getAdminDashboardHandler.HandleAsync(ct));

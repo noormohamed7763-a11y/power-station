@@ -93,3 +93,37 @@ enum SyncStatus {
         _ => SyncStatus.pending,
       };
 }
+
+enum MeterReplacementType {
+  burntOrFaulty(1, 'تبديل عداد تالف / محروق'),
+  rollover9999To0000(2, 'تصفير / دوران العداد (9999 -> 0000)');
+
+  const MeterReplacementType(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static MeterReplacementType fromCode(int code) => switch (code) {
+        1 => MeterReplacementType.burntOrFaulty,
+        2 => MeterReplacementType.rollover9999To0000,
+        _ => MeterReplacementType.burntOrFaulty,
+      };
+}
+
+enum ReadingAnomalyType {
+  none(0, 'طبيعي'),
+  sharpSpike(1, 'ارتفاع حاد'),
+  suspiciousDrop(2, 'انخفاض مشبوه'),
+  duplicateCycleReading(3, 'قراءة مكررة بالدورة');
+
+  const ReadingAnomalyType(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static ReadingAnomalyType fromCode(int code) => switch (code) {
+        0 => ReadingAnomalyType.none,
+        1 => ReadingAnomalyType.sharpSpike,
+        2 => ReadingAnomalyType.suspiciousDrop,
+        3 => ReadingAnomalyType.duplicateCycleReading,
+        _ => ReadingAnomalyType.none,
+      };
+}

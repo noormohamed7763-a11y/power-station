@@ -34,6 +34,7 @@ public interface ISubscriberRepository
 {
     Task<Subscriber?> GetByIdAsync(long subscriberId, CancellationToken ct = default);
     Task<bool> ExistsByMeterNumberAsync(long stationId, string meterNumber, CancellationToken ct = default);
+    Task<IReadOnlyList<Subscriber>> FindByPhoneAsync(long stationId, string normalizedPhone, CancellationToken ct = default);
     Task<IReadOnlyList<Subscriber>> GetUpdatedSinceAsync(long stationId, DateTime? sinceUtc, CancellationToken ct = default);
     Task<IReadOnlyList<Subscriber>> GetAllByStationAsync(long stationId, CancellationToken ct = default);
     Task AddAsync(Subscriber subscriber, CancellationToken ct = default);
@@ -51,7 +52,24 @@ public interface IMeterReadingRepository
     Task<MeterReading?> GetByClientUuidAsync(Guid clientUuid, CancellationToken ct = default);
     Task<bool> ExistsForSubscriberInCycleAsync(long subscriberId, long billingCycleId, CancellationToken ct = default);
     Task<IReadOnlyList<decimal>> GetRecentNormalConsumptionsAsync(long subscriberId, int count, CancellationToken ct = default);
+    Task<IReadOnlyList<MeterReading>> GetRecentAnomaliesByStationAsync(long stationId, int take, CancellationToken ct = default);
     Task AddAsync(MeterReading meterReading, CancellationToken ct = default);
+}
+
+public interface ISubscriberPhoneHistoryRepository
+{
+    Task<SubscriberPhoneHistory?> GetByClientUuidAsync(Guid clientUuid, CancellationToken ct = default);
+    Task<IReadOnlyList<SubscriberPhoneHistory>> GetBySubscriberAsync(long subscriberId, CancellationToken ct = default);
+    Task<IReadOnlyList<SubscriberPhoneHistory>> GetRecentByStationAsync(long stationId, int take, CancellationToken ct = default);
+    Task AddAsync(SubscriberPhoneHistory entry, CancellationToken ct = default);
+}
+
+public interface IMeterReplacementRepository
+{
+    Task<MeterReplacement?> GetByClientUuidAsync(Guid clientUuid, CancellationToken ct = default);
+    Task<IReadOnlyList<MeterReplacement>> GetBySubscriberAsync(long subscriberId, CancellationToken ct = default);
+    Task<IReadOnlyList<MeterReplacement>> GetRecentByStationAsync(long stationId, int take, CancellationToken ct = default);
+    Task AddAsync(MeterReplacement replacement, CancellationToken ct = default);
 }
 
 public interface IInvoiceRepository

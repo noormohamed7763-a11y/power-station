@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/domain_enums.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/tariff/local_anomaly_detector.dart';
 import '../../../core/tariff/local_tariff_engine.dart';
 import '../../../database/app_database.dart';
 
@@ -123,6 +124,60 @@ final class FieldReadingController extends Notifier<FieldReadingState> {
     state = state.copyWith(unreadOnly: unreadOnly);
   }
 
+  Future<LocalAnomalyEvaluation> evaluateAnomaly({
+    required LocalSubscriber subscriber,
+    required double currentReading,
+    required ReadingStatus status,
+  }) async {
+    if (status != ReadingStatus.normal || currentReading < subscriber.lastMeterReading) {
+      return const LocalAnomalyEvaluation(type: ReadingAnomalyType.none);
+    }
+
+    final List<double> recent = await ref
+        .read(fieldReadingRepositoryProvider)
+        .getRecentNormalConsumptions(subscriber.id, limit: 4);
+
+    return ref.read(localAnomalyDetectorProvider).evaluate(
+          consumption: currentReading - subscriber.lastMeterReading,
+          recentNormalConsumptions: recent,
+        );
+  }
+
+  Future<LocalSubscriber?> replaceMeter({
+    required int subscriberId,
+    required MeterReplacementType replacementType,
+    String? newMeterNumber,
+    required double oldMeterFinalReading,
+    required double newMeterInitialReading,
+    required String reason,
+  }) async {
+    state = state.copyWith(isSubmitting: true, clearError: true);
+    try {
+      final DateTime nowUtc = ref.read(monotonicClockProvider).wallClockUtc;
+      final LocalSubscriber updated =
+          await ref.read(fieldReadingRepositoryProvider).replaceMeterOffline(
+                subscriberId: subscriberId,
+                replacementType: replacementType,
+                newMeterNumber: newMeterNumber,
+                oldMeterFinalReading: oldMeterFinalReading,
+                newMeterInitialReading: newMeterInitialReading,
+                reason: reason,
+                replacedAtUtc: nowUtc,
+              );
+
+      ref.read(syncStateVersionProvider.notifier).state++;
+      await loadRoutes(zoneId: state.selectedZoneId);
+      state = state.copyWith(isSubmitting: false);
+      return updated;
+    } catch (e) {
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: _cleanExceptionMessage(e),
+      );
+      rethrow;
+    }
+  }
+
   Future<LocalTariffResult> previewBill({
     required LocalSubscriber subscriber,
     required double currentReading,
@@ -204,9 +259,14 @@ final class FieldReadingController extends Notifier<FieldReadingState> {
     } catch (e) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: e.toString().replaceFirst('Bad state: ', ''),
+        errorMessage: _cleanExceptionMessage(e),
       );
       return null;
     }
   }
+
+  static String _cleanExceptionMessage(Object e) => e
+      .toString()
+      .replaceFirst('Bad state: ', '')
+      .replaceFirst('Invalid argument(s): ', '');
 }

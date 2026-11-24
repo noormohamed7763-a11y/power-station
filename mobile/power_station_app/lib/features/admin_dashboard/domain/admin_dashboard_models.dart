@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import '../../../core/constants/domain_enums.dart';
+
 final class EmployeeCustodySummary {
   const EmployeeCustodySummary({
     required this.employeeUserId,
@@ -71,20 +73,130 @@ final class DisconnectionCandidateItem {
       };
 }
 
+final class ReadingAnomalyAlertItem {
+  const ReadingAnomalyAlertItem({
+    required this.readingId,
+    required this.subscriberId,
+    required this.subscriberName,
+    required this.meterNumber,
+    required this.readByUserId,
+    required this.employeeName,
+    required this.previousReading,
+    required this.currentReading,
+    required this.consumption,
+    required this.anomalyType,
+    required this.readAtUtc,
+    this.anomalyNotes,
+  });
+
+  final int readingId;
+  final int subscriberId;
+  final String subscriberName;
+  final String meterNumber;
+  final int readByUserId;
+  final String employeeName;
+  final double previousReading;
+  final double currentReading;
+  final double consumption;
+  final ReadingAnomalyType anomalyType;
+  final String? anomalyNotes;
+  final DateTime readAtUtc;
+}
+
+final class PhoneChangeAlertItem {
+  const PhoneChangeAlertItem({
+    required this.historyId,
+    required this.subscriberId,
+    required this.subscriberName,
+    required this.meterNumber,
+    required this.oldPhone,
+    required this.newPhone,
+    required this.changedByUserId,
+    required this.employeeName,
+    required this.reason,
+    required this.changedAtUtc,
+  });
+
+  final int historyId;
+  final int subscriberId;
+  final String subscriberName;
+  final String meterNumber;
+  final String oldPhone;
+  final String newPhone;
+  final int changedByUserId;
+  final String employeeName;
+  final String reason;
+  final DateTime changedAtUtc;
+}
+
+final class MeterReplacementAlertItem {
+  const MeterReplacementAlertItem({
+    required this.replacementId,
+    required this.subscriberId,
+    required this.subscriberName,
+    required this.oldMeterNumber,
+    required this.newMeterNumber,
+    required this.replacementType,
+    required this.oldMeterFinalReading,
+    required this.newMeterInitialReading,
+    required this.replacedByUserId,
+    required this.employeeName,
+    required this.reason,
+    required this.replacedAtUtc,
+  });
+
+  final int replacementId;
+  final int subscriberId;
+  final String subscriberName;
+  final String oldMeterNumber;
+  final String newMeterNumber;
+  final MeterReplacementType replacementType;
+  final double oldMeterFinalReading;
+  final double newMeterInitialReading;
+  final int replacedByUserId;
+  final String employeeName;
+  final String reason;
+  final DateTime replacedAtUtc;
+}
+
+final class FieldAlertsSnapshot {
+  FieldAlertsSnapshot({
+    List<ReadingAnomalyAlertItem> consumptionAnomalies = const <ReadingAnomalyAlertItem>[],
+    List<PhoneChangeAlertItem> phoneChanges = const <PhoneChangeAlertItem>[],
+    List<MeterReplacementAlertItem> meterReplacements = const <MeterReplacementAlertItem>[],
+  })  : consumptionAnomalies =
+            UnmodifiableListView<ReadingAnomalyAlertItem>(consumptionAnomalies),
+        phoneChanges = UnmodifiableListView<PhoneChangeAlertItem>(phoneChanges),
+        meterReplacements =
+            UnmodifiableListView<MeterReplacementAlertItem>(meterReplacements);
+
+  static final FieldAlertsSnapshot empty = FieldAlertsSnapshot();
+
+  final UnmodifiableListView<ReadingAnomalyAlertItem> consumptionAnomalies;
+  final UnmodifiableListView<PhoneChangeAlertItem> phoneChanges;
+  final UnmodifiableListView<MeterReplacementAlertItem> meterReplacements;
+
+  int get totalCount =>
+      consumptionAnomalies.length + phoneChanges.length + meterReplacements.length;
+}
+
 final class AdminDashboardSnapshot {
   AdminDashboardSnapshot({
     required this.totalUnsettledCustodyAmount,
     required List<EmployeeCustodySummary> employeeCustodies,
     List<PendingCancellationItem> pendingCancellations = const <PendingCancellationItem>[],
     List<DisconnectionCandidateItem> disconnectionList = const <DisconnectionCandidateItem>[],
+    FieldAlertsSnapshot? fieldAlerts,
   })  : employeeCustodies = UnmodifiableListView<EmployeeCustodySummary>(employeeCustodies),
         pendingCancellations = UnmodifiableListView<PendingCancellationItem>(pendingCancellations),
-        disconnectionList = UnmodifiableListView<DisconnectionCandidateItem>(disconnectionList);
+        disconnectionList = UnmodifiableListView<DisconnectionCandidateItem>(disconnectionList),
+        fieldAlerts = fieldAlerts ?? FieldAlertsSnapshot.empty;
 
   final int totalUnsettledCustodyAmount;
   final UnmodifiableListView<EmployeeCustodySummary> employeeCustodies;
   final UnmodifiableListView<PendingCancellationItem> pendingCancellations;
   final UnmodifiableListView<DisconnectionCandidateItem> disconnectionList;
+  final FieldAlertsSnapshot fieldAlerts;
 }
 
 final class SettlementReceiptSummary {

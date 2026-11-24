@@ -25,10 +25,25 @@ public sealed class MeterReadingRepository : IMeterReadingRepository
         CancellationToken ct = default) =>
         await _db.MeterReadings
             .AsNoTracking()
-            .Where(r => r.SubscriberId == subscriberId && r.ReadingStatus == ReadingStatus.Normal)
+            .Where(r =>
+                r.SubscriberId == subscriberId &&
+                r.ReadingStatus == ReadingStatus.Normal &&
+                r.AnomalyType != ReadingAnomalyType.DuplicateCycleReading)
             .OrderByDescending(r => r.ReadAtUtc)
             .Take(count)
             .Select(r => r.Consumption)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<MeterReading>> GetRecentAnomaliesByStationAsync(
+        long stationId,
+        int take,
+        CancellationToken ct = default) =>
+        await _db.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.StationId == stationId && r.AnomalyType != ReadingAnomalyType.None)
+            .OrderByDescending(r => r.ReadAtUtc)
+            .ThenByDescending(r => r.Id)
+            .Take(take)
             .ToListAsync(ct);
 
     public Task AddAsync(MeterReading meterReading, CancellationToken ct = default) =>

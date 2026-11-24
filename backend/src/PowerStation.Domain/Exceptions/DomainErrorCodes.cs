@@ -17,4 +17,8 @@ public static class DomainErrorCodes
     public const string InvalidOfflineCapConfiguration = "INVALID_OFFLINE_CAP_CONFIGURATION";
     public const string InvalidPlanConfiguration = "INVALID_PLAN_CONFIGURATION";
     public const string InvalidSettlement = "INVALID_SETTLEMENT";
+    public const string PhoneChangeReasonRequired = "PHONE_CHANGE_REASON_REQUIRED";
+    public const string MeterReplacementReasonRequired = "METER_REPLACEMENT_REASON_REQUIRED";
+    public const string InvalidMeterReplacement = "INVALID_METER_REPLACEMENT";
+    public const string InvalidAnomalyFlag = "INVALID_ANOMALY_FLAG";
 }

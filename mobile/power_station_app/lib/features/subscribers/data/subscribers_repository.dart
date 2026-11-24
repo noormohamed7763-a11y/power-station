@@ -1,12 +1,14 @@
 import 'dart:collection';
 
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/domain_enums.dart';
 import '../../../core/errors/app_result.dart';
 import '../../../core/extensions/yemeni_string_extensions.dart';
 import '../../../core/network/api_client.dart';
 import '../../../database/app_database.dart';
+import '../../../database/daos/subscriber_dao.dart';
 
 enum LedgerEntryType {
   openingBalance(1, 'رصيد افتتاحي'),
@@ -57,16 +59,131 @@ final class LedgerEntryModel {
   bool get isCredit => amount < 0;
 }
 
+final class PhoneHistoryEntryModel {
+  const PhoneHistoryEntryModel({
+    required this.id,
+    required this.clientUuid,
+    required this.oldPhone,
+    required this.newPhone,
+    required this.changedByUserId,
+    required this.deviceId,
+    required this.reason,
+    required this.changedAtUtc,
+  });
+
+  final int id;
+  final String clientUuid;
+  final String oldPhone;
+  final String newPhone;
+  final int changedByUserId;
+  final String deviceId;
+  final String reason;
+  final DateTime changedAtUtc;
+}
+
 final class SubscribersRepository {
-  const SubscribersRepository(this._db, {PowerStationApiClient? apiClient})
-      : _apiClient = apiClient;
+  const SubscribersRepository(
+    this._db, {
+    PowerStationApiClient? apiClient,
+    Uuid uuid = const Uuid(),
+  })  : _apiClient = apiClient,
+        _uuid = uuid;
 
   final AppDatabase _db;
   final PowerStationApiClient? _apiClient;
+  final Uuid _uuid;
 
   Future<UnmodifiableListView<LocalSubscriber>> search(String query, {int limit = 30}) async {
     final List<LocalSubscriber> rows = await _db.subscriberDao.search(query, limit: limit);
     return UnmodifiableListView<LocalSubscriber>(rows);
+  }
+
+  Future<UnmodifiableListView<SubscriberSearchMatch>> searchWithMatches(
+    String query, {
+    int limit = 30,
+  }) async {
+    final List<SubscriberSearchMatch> rows =
+        await _db.subscriberDao.searchWithMatches(query, limit: limit);
+    return UnmodifiableListView<SubscriberSearchMatch>(rows);
+  }
+
+  Future<UnmodifiableListView<LocalSubscriber>> findSubscribersByPhone(
+    String rawPhone, {
+    int? excludeSubscriberId,
+  }) async {
+    final List<LocalSubscriber> rows = await _db.fieldHardeningDao.findSubscribersByPhone(
+      rawPhone,
+      excludeSubscriberId: excludeSubscriberId,
+    );
+    return UnmodifiableListView<LocalSubscriber>(rows);
+  }
+
+  Future<LocalSubscriber> updatePhoneOffline({
+    required int subscriberId,
+    required String newPhone,
+    required String reason,
+    required DateTime changedAtUtc,
+  }) async {
+    final LocalSessionConfig? session = await _db.sessionDao.getSessionConfig();
+    final String deviceId = session?.deviceId ?? 'MOBILE';
+
+    return _db.fieldHardeningDao.updateSubscriberPhoneLocally(
+      clientUuid: _uuid.v4(),
+      subscriberId: subscriberId,
+      newPhone: newPhone,
+      reason: reason,
+      deviceId: deviceId,
+      changedAtUtc: changedAtUtc,
+    );
+  }
+
+  Future<AppResult<UnmodifiableListView<PhoneHistoryEntryModel>>> fetchPhoneHistory(
+    int subscriberId,
+  ) async {
+    final PowerStationApiClient? api = _apiClient;
+    if (api == null) {
+      return const AppFailure<UnmodifiableListView<PhoneHistoryEntryModel>>(
+        code: 'OFFLINE',
+        message: 'سجل أرقام الهواتف الكامل متاح عند الاتصال بالخادم.',
+      );
+    }
+
+    final AppResult<Object?> result =
+        await api.getJson('/api/v1/subscribers/$subscriberId/phone-history');
+
+    if (result is AppFailure<Object?>) {
+      return AppFailure<UnmodifiableListView<PhoneHistoryEntryModel>>(
+        code: result.code,
+        message: result.message,
+        statusCode: result.statusCode,
+      );
+    }
+
+    final AppSuccess<Object?> success = result as AppSuccess<Object?>;
+    final List<PhoneHistoryEntryModel> entries = <PhoneHistoryEntryModel>[];
+    if (success.data is List<Object?>) {
+      for (final Object? item in success.data! as List<Object?>) {
+        if (item is Map<String, Object?>) {
+          entries.add(
+            PhoneHistoryEntryModel(
+              id: _asInt(item['id']) ?? 0,
+              clientUuid: (item['clientUuid'] as String?) ?? '',
+              oldPhone: (item['oldPhone'] as String?) ?? '',
+              newPhone: (item['newPhone'] as String?) ?? '',
+              changedByUserId: _asInt(item['changedByUserId']) ?? 0,
+              deviceId: (item['deviceId'] as String?) ?? '',
+              reason: (item['reason'] as String?) ?? '',
+              changedAtUtc: _parseDateTime(item['changedAtUtc']) ?? DateTime.now().toUtc(),
+            ),
+          );
+        }
+      }
+    }
+
+    return AppSuccess<UnmodifiableListView<PhoneHistoryEntryModel>>(
+      UnmodifiableListView<PhoneHistoryEntryModel>(entries),
+      serverTimeUtc: success.serverTimeUtc,
+    );
   }
 
   Future<UnmodifiableListView<LocalSubscriber>> getZoneRoute(int zoneId) async {
@@ -133,6 +250,8 @@ final class SubscribersRepository {
         fullName: (map['fullName'] as String?) ?? fullName.trim(),
         normalizedName: (map['normalizedName'] as String?) ?? fullName.normalizeArabic(),
         phone: (map['phone'] as String?) ?? phone.toYemeniPhone(),
+        previousPhone: Value(map['previousPhone'] as String?),
+        phoneUpdatedAtUtc: Value(_parseDateTime(map['phoneUpdatedAtUtc'])),
         meterNumber: (map['meterNumber'] as String?) ?? meterNumber.normalizeDigits().trim(),
         lastMeterReading: _asDouble(map['lastMeterReading']) ?? initialMeterReading,
         cachedBalance: _asInt(map['cachedBalance']) ?? openingBalance,
@@ -232,7 +351,6 @@ final class SubscribersRepository {
         success.data is Map<String, Object?> ? success.data! as Map<String, Object?> : const <String, Object?>{};
     final LedgerEntryModel entry = _parseLedgerEntry(map);
 
-    // Keep local subscriber cachedBalance aligned immediately
     final LocalSubscriber? localSub = await _db.subscriberDao.getById(subscriberId);
     if (localSub != null) {
       await _db.subscriberDao.upsertSubscribers(<LocalSubscribersCompanion>[
@@ -245,6 +363,8 @@ final class SubscribersRepository {
           fullName: Value(localSub.fullName),
           normalizedName: Value(localSub.normalizedName),
           phone: Value(localSub.phone),
+          previousPhone: Value(localSub.previousPhone),
+          phoneUpdatedAtUtc: Value(localSub.phoneUpdatedAtUtc),
           meterNumber: Value(localSub.meterNumber),
           lastMeterReading: Value(localSub.lastMeterReading),
           cachedBalance: Value(entry.balanceAfter),
