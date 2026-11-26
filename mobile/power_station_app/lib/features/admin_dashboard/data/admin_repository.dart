@@ -313,6 +313,7 @@ final class AdminRepository implements AdminDataSource {
 
     final FieldAlertsSnapshot fieldAlerts = _parseFieldAlerts(data['fieldAlerts']);
     final SmsStatusSummary smsStatus = parseSmsStatusSummary(data['smsStatus']);
+    final LicenseSummary? license = parseLicenseSummary(data['license']);
 
     return AdminDashboardSnapshot(
       totalUnsettledCustodyAmount: _asInt(data['totalUnsettledCustodyAmount']) ?? 0,
@@ -321,6 +322,21 @@ final class AdminRepository implements AdminDataSource {
       disconnectionList: disconnections,
       fieldAlerts: fieldAlerts,
       smsStatus: smsStatus,
+      license: license,
+    );
+  }
+
+  static LicenseSummary? parseLicenseSummary(Object? raw) {
+    if (raw is! Map<String, Object?>) {
+      return null;
+    }
+
+    return LicenseSummary(
+      status: LicenseStatus.fromCode(_asInt(raw['status']) ?? 1),
+      expiresAtUtc: _parseDateTime(raw['expiresAtUtc']) ?? DateTime.now().toUtc(),
+      daysRemaining: _asInt(raw['daysRemaining']) ?? 0,
+      isPerpetual: raw['isPerpetual'] == true,
+      arabicNotice: raw['arabicNotice'] as String?,
     );
   }
 

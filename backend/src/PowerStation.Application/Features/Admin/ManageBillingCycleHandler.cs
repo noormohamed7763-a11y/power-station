@@ -12,17 +12,20 @@ public sealed class ManageBillingCycleHandler
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly IBillingCycleRepository _billingCycleRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStationRepository? _stationRepository;
 
     public ManageBillingCycleHandler(
         ICurrentTenantProvider tenantProvider,
         IDateTimeProvider dateTimeProvider,
         IBillingCycleRepository billingCycleRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IStationRepository? stationRepository = null)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
         _billingCycleRepository = billingCycleRepository;
         _unitOfWork = unitOfWork;
+        _stationRepository = stationRepository;
     }
 
     public async Task<Result<long>> OpenAsync(OpenBillingCycleCommand command, CancellationToken ct = default)
@@ -32,6 +35,16 @@ public sealed class ManageBillingCycleHandler
             return Result<long>.Failure(
                 ApplicationErrorCodes.Forbidden,
                 "فتح دورة فوترة متاح للمدير فقط.");
+        }
+
+        if (_stationRepository is not null)
+        {
+            var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
+            var licenseError = LicenseGuard.CheckNewOperations(station, _dateTimeProvider.UtcNow);
+            if (licenseError is not null)
+            {
+                return Result<long>.Failure(licenseError);
+            }
         }
 
         var existingOpen = await _billingCycleRepository.GetOpenCycleAsync(_tenantProvider.StationId, ct);

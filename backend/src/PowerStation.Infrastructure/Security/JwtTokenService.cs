@@ -16,6 +16,7 @@ public sealed class JwtTokenService : ITokenService
 {
     public const string StationIdClaimType = "station_id";
     public const string NameClaimType = "name";
+    public const string SuperAdminRoleName = "SuperAdmin";
 
     private readonly AppDbContext _db;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -74,6 +75,38 @@ public sealed class JwtTokenService : ITokenService
         await _db.SaveChangesAsync(ct);
 
         return new TokenPair(accessToken, rawRefreshToken, accessExpiresAt);
+    }
+
+    public SuperAdminTokenResult GenerateSuperAdminAccessToken(PlatformAdministrator admin)
+    {
+        ArgumentNullException.ThrowIfNull(admin);
+
+        DateTime now = _dateTimeProvider.UtcNow;
+        DateTime accessExpiresAt = now.AddMinutes(_options.AccessTokenMinutes);
+
+        // Intentionally NO station_id claim so SuperAdmin tokens never match station Global Query Filters
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, admin.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new(ClaimTypes.Role, SuperAdminRoleName),
+            new("role", SuperAdminRoleName),
+            new(NameClaimType, admin.FullName),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _options.Issuer,
+            audience: _options.Audience,
+            claims: claims,
+            notBefore: now,
+            expires: accessExpiresAt,
+            signingCredentials: credentials);
+
+        string accessToken = new JwtSecurityTokenHandler().WriteToken(token);
+        return new SuperAdminTokenResult(accessToken, accessExpiresAt);
     }
 
     public async Task<RefreshTokenValidationResult> ValidateAndConsumeRefreshTokenAsync(

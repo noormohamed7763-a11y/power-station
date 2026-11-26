@@ -182,3 +182,22 @@ enum SmsStatus {
         _ => SmsStatus.pending,
       };
 }
+
+enum LicenseStatus {
+  active(1, 'نشط'),
+  gracePeriod(2, 'فترة سماح'),
+  expired(3, 'منتهي'),
+  suspended(4, 'معلق');
+
+  const LicenseStatus(this.code, this.arabicLabel);
+  final int code;
+  final String arabicLabel;
+
+  static LicenseStatus fromCode(int code) => switch (code) {
+        1 => LicenseStatus.active,
+        2 => LicenseStatus.gracePeriod,
+        3 => LicenseStatus.expired,
+        4 => LicenseStatus.suspended,
+        _ => LicenseStatus.active,
+      };
+}

@@ -16,6 +16,7 @@ public sealed class CommitSubscriberImportHandler
     private readonly ISubscriptionPlanRepository _subscriptionPlanRepository;
     private readonly ILedgerRepository _ledgerRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStationRepository? _stationRepository;
 
     public CommitSubscriberImportHandler(
         ICurrentTenantProvider tenantProvider,
@@ -25,7 +26,8 @@ public sealed class CommitSubscriberImportHandler
         IZoneRepository zoneRepository,
         ISubscriptionPlanRepository subscriptionPlanRepository,
         ILedgerRepository ledgerRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IStationRepository? stationRepository = null)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
@@ -35,6 +37,7 @@ public sealed class CommitSubscriberImportHandler
         _subscriptionPlanRepository = subscriptionPlanRepository;
         _ledgerRepository = ledgerRepository;
         _unitOfWork = unitOfWork;
+        _stationRepository = stationRepository;
     }
 
     public async Task<Result<SubscriberImportCommitResultDto>> HandleAsync(
@@ -49,6 +52,16 @@ public sealed class CommitSubscriberImportHandler
             return Result<SubscriberImportCommitResultDto>.Failure(
                 ApplicationErrorCodes.Forbidden,
                 "اعتماد استيراد المشتركين متاح للمدير فقط.");
+        }
+
+        if (_stationRepository is not null)
+        {
+            var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
+            var licenseError = LicenseGuard.CheckNewOperations(station, _dateTimeProvider.UtcNow);
+            if (licenseError is not null)
+            {
+                return Result<SubscriberImportCommitResultDto>.Failure(licenseError);
+            }
         }
 
         var parsedResult = await _fileParser.ParseAsync(command.FileStream, command.FileName, ct);

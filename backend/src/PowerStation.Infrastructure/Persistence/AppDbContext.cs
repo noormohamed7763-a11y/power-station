@@ -21,6 +21,7 @@ public sealed class AppDbContext : DbContext, IUnitOfWork
         _tenantProvider = tenantProvider;
     }
 
+    public DbSet<PlatformAdministrator> PlatformAdministrators => Set<PlatformAdministrator>();
     public DbSet<Station> Stations => Set<Station>();
     public DbSet<User> Users => Set<User>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();

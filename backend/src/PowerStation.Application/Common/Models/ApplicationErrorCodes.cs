@@ -6,7 +6,9 @@ public static class ApplicationErrorCodes
     public const string InvalidRefreshToken = "INVALID_REFRESH_TOKEN";
     public const string UserInactive = "USER_INACTIVE";
     public const string StationInactive = "STATION_INACTIVE";
+    public const string StationSuspended = "STATION_SUSPENDED";
     public const string StationLicenseExpired = "STATION_LICENSE_EXPIRED";
+    public const string PlatformAdminInactive = "PLATFORM_ADMIN_INACTIVE";
     public const string Forbidden = "FORBIDDEN";
     public const string NotFound = "NOT_FOUND";
     public const string ValidationFailed = "VALIDATION_FAILED";

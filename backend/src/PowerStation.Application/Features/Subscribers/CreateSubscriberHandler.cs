@@ -14,23 +14,38 @@ public sealed class CreateSubscriberHandler
     private readonly ISubscriberRepository _subscriberRepository;
     private readonly ILedgerRepository _ledgerRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStationRepository? _stationRepository;
 
     public CreateSubscriberHandler(
         ICurrentTenantProvider tenantProvider,
         IDateTimeProvider dateTimeProvider,
         ISubscriberRepository subscriberRepository,
         ILedgerRepository ledgerRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IStationRepository? stationRepository = null)
     {
         _tenantProvider = tenantProvider;
         _dateTimeProvider = dateTimeProvider;
         _subscriberRepository = subscriberRepository;
         _ledgerRepository = ledgerRepository;
         _unitOfWork = unitOfWork;
+        _stationRepository = stationRepository;
     }
 
     public async Task<Result<SubscriberDto>> HandleAsync(CreateSubscriberCommand command, CancellationToken ct = default)
     {
+        DateTime now = _dateTimeProvider.UtcNow;
+
+        if (_stationRepository is not null)
+        {
+            var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
+            var licenseError = LicenseGuard.CheckNewOperations(station, now);
+            if (licenseError is not null)
+            {
+                return Result<SubscriberDto>.Failure(licenseError);
+            }
+        }
+
         string normalizedMeter = YemeniDataNormalizer.NormalizeDigits(command.MeterNumber).Trim();
         if (string.IsNullOrWhiteSpace(normalizedMeter))
         {
@@ -51,7 +66,6 @@ public sealed class CreateSubscriberHandler
 
         string normalizedName = YemeniDataNormalizer.NormalizeArabicText(command.FullName);
         string normalizedPhone = YemeniDataNormalizer.NormalizeYemeniPhone(command.Phone);
-        DateTime now = _dateTimeProvider.UtcNow;
 
         try
         {

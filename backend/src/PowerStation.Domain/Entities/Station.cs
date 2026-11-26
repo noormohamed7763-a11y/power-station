@@ -8,6 +8,7 @@ public sealed class Station : Entity
 {
     public const int LicenseGracePeriodDays = 7;
     public const int AutoPauseSmsFailureThreshold = 5;
+    public const int PerpetualLicenseYearThreshold = 2090;
 
     public string Name { get; private set; } = string.Empty;
     public string Phone { get; private set; } = string.Empty;
@@ -153,20 +154,42 @@ public sealed class Station : Entity
         LastSmsGatewayHeartbeatUtc = utcNow;
     }
 
-    public void RenewLicense(DateTime newExpiresAtUtc)
+    public bool IsPerpetualLicense => LicenseExpiresAt.Year >= PerpetualLicenseYearThreshold;
+
+    public void RenewLicense(DateTime newLicenseExpiresAtUtc, bool reactivate = true)
     {
-        LicenseExpiresAt = newExpiresAtUtc;
+        if (newLicenseExpiresAtUtc == default)
+        {
+            throw new DomainException(
+                DomainErrorCodes.InvalidLicenseExpiry,
+                "تاريخ انتهاء الترخيص غير صالح.");
+        }
+
+        LicenseExpiresAt = newLicenseExpiresAtUtc;
+        if (reactivate)
+        {
+            IsActive = true;
+        }
     }
 
-    public void Deactivate() => IsActive = false;
+    public void Suspend() => IsActive = false;
 
-    public void Activate() => IsActive = true;
+    public void Reactivate() => IsActive = true;
 
-    public LicenseStatus EvaluateLicense(DateTime utcNow)
+    public void Deactivate() => Suspend();
+
+    public void Activate() => Reactivate();
+
+    public LicenseStatus EvaluateLicenseStatus(DateTime utcNow)
     {
+        if (!IsActive)
+        {
+            return LicenseStatus.Suspended;
+        }
+
         if (utcNow <= LicenseExpiresAt)
         {
-            return LicenseStatus.Valid;
+            return LicenseStatus.Active;
         }
 
         if (utcNow <= LicenseExpiresAt.AddDays(LicenseGracePeriodDays))
@@ -177,8 +200,26 @@ public sealed class Station : Entity
         return LicenseStatus.Expired;
     }
 
-    public bool IsLicenseUsable(DateTime utcNow) =>
-        EvaluateLicense(utcNow) != LicenseStatus.Expired;
+    public bool CanAcceptNewOperations(DateTime utcNow)
+    {
+        var status = EvaluateLicenseStatus(utcNow);
+        return status is LicenseStatus.Active or LicenseStatus.GracePeriod;
+    }
+
+    public int GetDaysRemaining(DateTime utcNow)
+    {
+        var status = EvaluateLicenseStatus(utcNow);
+        return status switch
+        {
+            LicenseStatus.Active => Math.Max(0, (int)Math.Ceiling((LicenseExpiresAt - utcNow).TotalDays)),
+            LicenseStatus.GracePeriod => Math.Max(0, (int)Math.Ceiling((LicenseExpiresAt.AddDays(LicenseGracePeriodDays) - utcNow).TotalDays)),
+            _ => 0
+        };
+    }
+
+    public LicenseStatus EvaluateLicense(DateTime utcNow) => EvaluateLicenseStatus(utcNow);
+
+    public bool IsLicenseUsable(DateTime utcNow) => CanAcceptNewOperations(utcNow);
 
     public bool ShouldDisconnect(long cachedBalance, int unpaidOverdueWeeks, ServiceStatus serviceStatus)
     {

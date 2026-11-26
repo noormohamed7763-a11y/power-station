@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
 
         // Repositories
+        services.AddScoped<IPlatformRepository, PlatformRepository>();
         services.AddScoped<IStationRepository, StationRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ISubscriptionPlanRepository, SubscriptionPlanRepository>();

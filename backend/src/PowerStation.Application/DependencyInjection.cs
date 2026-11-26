@@ -6,6 +6,7 @@ using PowerStation.Application.Features.Custody;
 using PowerStation.Application.Features.Sms;
 using PowerStation.Application.Features.Subscribers;
 using PowerStation.Application.Features.Subscribers.Import;
+using PowerStation.Application.Features.SuperAdmin;
 using PowerStation.Application.Features.Sync;
 using PowerStation.Application.Tariffs;
 
@@ -66,6 +67,13 @@ public static class DependencyInjection
         services.AddScoped<ManageSubscriptionPlanHandler>();
         services.AddScoped<ManageBillingCycleHandler>();
         services.AddScoped<GetAdminDashboardHandler>();
+
+        // SuperAdmin (Platform Provisioning & Licensing)
+        services.AddScoped<SuperAdminLoginHandler>();
+        services.AddScoped<ProvisionStationHandler>();
+        services.AddScoped<ListStationsOverviewHandler>();
+        services.AddScoped<UpdateStationLicenseHandler>();
+        services.AddScoped<ToggleStationStatusHandler>();
 
         return services;
     }

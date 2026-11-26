@@ -210,6 +210,29 @@ final class SmsStatusSummary {
   final String? alertMessageArabic;
 }
 
+final class LicenseSummary {
+  const LicenseSummary({
+    required this.status,
+    required this.expiresAtUtc,
+    required this.daysRemaining,
+    required this.isPerpetual,
+    this.arabicNotice,
+  });
+
+  final LicenseStatus status;
+  final DateTime expiresAtUtc;
+  final int daysRemaining;
+  final bool isPerpetual;
+  final String? arabicNotice;
+
+  bool get shouldShowWarningBanner =>
+      status == LicenseStatus.gracePeriod ||
+      (status == LicenseStatus.active && !isPerpetual && daysRemaining <= 7);
+
+  bool get shouldShowCriticalBanner =>
+      status == LicenseStatus.expired || status == LicenseStatus.suspended;
+}
+
 final class AdminDashboardSnapshot {
   AdminDashboardSnapshot({
     required this.totalUnsettledCustodyAmount,
@@ -218,6 +241,7 @@ final class AdminDashboardSnapshot {
     List<DisconnectionCandidateItem> disconnectionList = const <DisconnectionCandidateItem>[],
     FieldAlertsSnapshot? fieldAlerts,
     SmsStatusSummary? smsStatus,
+    this.license,
   })  : employeeCustodies = UnmodifiableListView<EmployeeCustodySummary>(employeeCustodies),
         pendingCancellations = UnmodifiableListView<PendingCancellationItem>(pendingCancellations),
         disconnectionList = UnmodifiableListView<DisconnectionCandidateItem>(disconnectionList),
@@ -230,6 +254,7 @@ final class AdminDashboardSnapshot {
   final UnmodifiableListView<DisconnectionCandidateItem> disconnectionList;
   final FieldAlertsSnapshot fieldAlerts;
   final SmsStatusSummary smsStatus;
+  final LicenseSummary? license;
 }
 
 final class SettlementReceiptSummary {

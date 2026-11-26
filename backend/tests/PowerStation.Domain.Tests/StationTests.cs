@@ -33,8 +33,8 @@ public sealed class StationTests
     {
         var station = CreateStation();
 
-        // On expiry boundary -> Valid
-        station.EvaluateLicense(LicenseExpiryUtc).Should().Be(LicenseStatus.Valid);
+        // On expiry boundary -> Active
+        station.EvaluateLicense(LicenseExpiryUtc).Should().Be(LicenseStatus.Active);
         station.IsLicenseUsable(LicenseExpiryUtc).Should().BeTrue();
 
         // Inside 7-day grace period -> GracePeriod (still usable)
@@ -50,6 +50,40 @@ public sealed class StationTests
         var afterGrace = exactEndOfGrace.AddSeconds(1);
         station.EvaluateLicense(afterGrace).Should().Be(LicenseStatus.Expired);
         station.IsLicenseUsable(afterGrace).Should().BeFalse();
+        station.CanAcceptNewOperations(afterGrace).Should().BeFalse();
+
+        // Suspend overrides active date -> Suspended
+        station.Suspend();
+        station.EvaluateLicenseStatus(LicenseExpiryUtc.AddDays(-5)).Should().Be(LicenseStatus.Suspended);
+        station.CanAcceptNewOperations(LicenseExpiryUtc.AddDays(-5)).Should().BeFalse();
+
+        // RenewLicense with reactivate: true restores Active status & supports perpetual dates
+        var perpetualDate = new DateTime(2099, 12, 31, 0, 0, 0, DateTimeKind.Utc);
+        station.RenewLicense(perpetualDate, reactivate: true);
+        station.IsActive.Should().BeTrue();
+        station.IsPerpetualLicense.Should().BeTrue();
+        station.EvaluateLicenseStatus(afterGrace).Should().Be(LicenseStatus.Active);
+        station.CanAcceptNewOperations(afterGrace).Should().BeTrue();
+    }
+
+    [Fact]
+    public void PlatformAdministrator_ShouldNormalizeUsernameAndTrackLifecycle()
+    {
+        var now = new DateTime(2026, 11, 26, 10, 0, 0, DateTimeKind.Utc);
+        var admin = PlatformAdministrator.Create("مدير المنصة", "  SuperAdmin  ", "hashed_pw", now);
+
+        admin.Username.Should().Be("superadmin");
+        admin.IsActive.Should().BeTrue();
+        admin.LastLoginAtUtc.Should().BeNull();
+
+        admin.RecordLogin(now.AddMinutes(5));
+        admin.LastLoginAtUtc.Should().Be(now.AddMinutes(5));
+
+        admin.Deactivate();
+        admin.IsActive.Should().BeFalse();
+
+        admin.Activate();
+        admin.IsActive.Should().BeTrue();
     }
 
     [Fact]

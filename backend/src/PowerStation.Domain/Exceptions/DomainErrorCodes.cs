@@ -23,4 +23,8 @@ public static class DomainErrorCodes
     public const string InvalidAnomalyFlag = "INVALID_ANOMALY_FLAG";
     public const string SmsInvalidStateTransition = "SMS_INVALID_STATE_TRANSITION";
     public const string SmsMessageTooLong = "SMS_MESSAGE_TOO_LONG";
+    public const string InvalidLicenseExpiry = "INVALID_LICENSE_EXPIRY";
+    public const string StationSuspended = "STATION_SUSPENDED";
+    public const string StationLicenseExpired = "STATION_LICENSE_EXPIRED";
+    public const string PlatformAdminInactive = "PLATFORM_ADMIN_INACTIVE";
 }

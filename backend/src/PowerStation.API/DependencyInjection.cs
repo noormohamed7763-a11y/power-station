@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -29,8 +30,21 @@ public static class DependencyInjection
 
     public static IServiceCollection AddApiServices(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
+        if (environment is not null)
+        {
+            ProductionSecurityValidator.Validate(configuration, environment.EnvironmentName);
+        }
+
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
         services.AddControllers()
             .ConfigureApiBehaviorOptions(options =>
             {
@@ -130,6 +144,20 @@ public static class DependencyInjection
                             return;
                         }
 
+                        string? role = context.Principal?.FindFirstValue(ClaimTypes.Role)
+                            ?? context.Principal?.FindFirstValue("role");
+
+                        if (string.Equals(role, JwtTokenService.SuperAdminRoleName, StringComparison.Ordinal))
+                        {
+                            var platformRepository = context.HttpContext.RequestServices.GetRequiredService<IPlatformRepository>();
+                            var admin = await platformRepository.GetAdministratorByIdAsync(userId, context.HttpContext.RequestAborted);
+                            if (admin is null || !admin.IsActive)
+                            {
+                                context.Fail("Platform administrator account is inactive.");
+                            }
+                            return;
+                        }
+
                         var userRepository = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
                         var user = await userRepository.GetByIdAsync(userId, context.HttpContext.RequestAborted);
                         if (user is null || !user.IsActive)
@@ -191,7 +219,15 @@ public static class DependencyInjection
 
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        app.UseForwardedHeaders();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseMiddleware<GlobalExceptionMiddleware>();
+
+        if (app.Environment.IsProduction())
+        {
+            app.UseHsts();
+            app.UseHttpsRedirection();
+        }
 
         app.UseStatusCodePages(async statusCodeContext =>
         {
@@ -240,20 +276,47 @@ public static class DependencyInjection
 
     public static async Task InitializeDevelopmentDatabaseAsync(this WebApplication app)
     {
-        if (!app.Environment.IsDevelopment())
+        if (app.Environment.IsDevelopment())
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.MigrateAsync();
+
+            var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+            await seeder.SeedDevelopmentAsync();
+
+            app.Logger.LogInformation(
+                "PowerStation Development DB ready. Seeded credentials -> SuperAdmin: superadmin / SuperAdmin@1234 | Admin: 777000001 / Admin@1234 | Employee: 777000002 / Emp@1234 | Swagger UI: /swagger");
+            return;
+        }
+
+        bool autoMigrate = app.Configuration.GetValue<bool>("Database:AutoMigrateOnStartup");
+        string? bootstrapUser = app.Configuration["SuperAdmin:Username"];
+        string? bootstrapPass = app.Configuration["SuperAdmin:Password"];
+        string? bootstrapName = app.Configuration["SuperAdmin:FullName"];
+
+        if (!autoMigrate && (string.IsNullOrWhiteSpace(bootstrapUser) || string.IsNullOrWhiteSpace(bootstrapPass)))
         {
             return;
         }
 
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await db.Database.MigrateAsync();
+        using var prodScope = app.Services.CreateScope();
+        if (autoMigrate)
+        {
+            var db = prodScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.MigrateAsync();
+            app.Logger.LogInformation("PowerStation Production DB migrations applied (Database:AutoMigrateOnStartup=true).");
+        }
 
-        var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-        await seeder.SeedDevelopmentAsync();
-
-        app.Logger.LogInformation(
-            "PowerStation Development DB ready. Seeded credentials -> Admin: 777000001 / Admin@1234 | Employee: 777000002 / Emp@1234 | Swagger UI: /swagger");
+        if (!string.IsNullOrWhiteSpace(bootstrapUser) && !string.IsNullOrWhiteSpace(bootstrapPass))
+        {
+            var seeder = prodScope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+            bool created = await seeder.EnsureProductionSuperAdminBootstrapAsync(bootstrapUser, bootstrapPass, bootstrapName);
+            if (created)
+            {
+                app.Logger.LogInformation("Initial SuperAdmin account bootstrapped from environment configuration.");
+            }
+        }
     }
 
     private static async Task WriteEnvelopeAsync(

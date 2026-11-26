@@ -445,6 +445,7 @@ final class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen>
         ref.watch(adminDashboardControllerProvider);
     final List<EmployeeCustodySummary> employees =
         dashboardAsync.valueOrNull?.employeeCustodies ?? const <EmployeeCustodySummary>[];
+    final LicenseSummary? license = dashboardAsync.valueOrNull?.license;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -468,6 +469,11 @@ final class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen>
             ),
           ),
           const SizedBox(height: 12),
+        ],
+
+        if (license != null) ...<Widget>[
+          _buildLicenseStatusCard(license),
+          const SizedBox(height: 14),
         ],
 
         // 1. Employees & Instant Kill Switch
@@ -654,6 +660,81 @@ final class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildLicenseStatusCard(LicenseSummary license) {
+    final Color statusFg = switch (license.status) {
+      LicenseStatus.active => AppColors.success,
+      LicenseStatus.gracePeriod => AppColors.warning,
+      LicenseStatus.expired || LicenseStatus.suspended => AppColors.danger,
+    };
+    final Color statusBg = switch (license.status) {
+      LicenseStatus.active => AppColors.successTint,
+      LicenseStatus.gracePeriod => AppColors.warningTint,
+      LicenseStatus.expired || LicenseStatus.suspended => AppColors.dangerTint,
+    };
+    final String expiryDateStr = license.isPerpetual
+        ? 'ترخيص دائم'
+        : '${license.expiresAtUtc.year}-${license.expiresAtUtc.month.toString().padLeft(2, '0')}-${license.expiresAtUtc.day.toString().padLeft(2, '0')}';
+
+    return SectionCard(
+      title: 'حالة الترخيص والاشتراك',
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: statusBg,
+          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          border: Border.all(color: statusFg.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          license.status.arabicLabel,
+          style: AppTypography.caption.copyWith(
+            color: statusFg,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text('تاريخ الانتهاء', style: AppTypography.bodySecondary),
+              ),
+              Text(
+                expiryDateStr,
+                style: AppTypography.numericSmall.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          if (!license.isPerpetual) ...<Widget>[
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                const Expanded(
+                  child: Text('الأيام المتبقية', style: AppTypography.bodySecondary),
+                ),
+                Text(
+                  '${license.daysRemaining} يوم',
+                  style: AppTypography.numericSmall.copyWith(
+                    color: statusFg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (license.arabicNotice != null && license.arabicNotice!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              license.arabicNotice!,
+              style: AppTypography.caption.copyWith(color: statusFg, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

@@ -76,15 +76,20 @@ public sealed class SyncPushHandler
         ArgumentNullException.ThrowIfNull(command);
 
         DateTime now = _dateTimeProvider.UtcNow;
-        var eligibility = await ValidateSyncEligibilityAsync(now, ct);
+        var phoneUpdates = command.PhoneUpdates ?? [];
+        var meterReplacements = command.MeterReplacements ?? [];
+
+        var eligibility = await ValidateSyncEligibilityAsync(
+            now,
+            hasNewOperationalItems: command.Readings.Count > 0 || phoneUpdates.Count > 0 || meterReplacements.Count > 0,
+            hasPayments: command.Payments.Count > 0,
+            ct);
         if (eligibility.IsFailure)
         {
             return Result<SyncPushResult>.Failure(eligibility.Error!);
         }
 
         var (user, station) = eligibility.Value;
-        var phoneUpdates = command.PhoneUpdates ?? [];
-        var meterReplacements = command.MeterReplacements ?? [];
 
         var acknowledgedReadings = new List<Guid>(command.Readings.Count);
         var acknowledgedPayments = new List<Guid>(command.Payments.Count);
@@ -202,6 +207,8 @@ public sealed class SyncPushHandler
 
     private async Task<Result<(User User, Station Station)>> ValidateSyncEligibilityAsync(
         DateTime now,
+        bool hasNewOperationalItems,
+        bool hasPayments,
         CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(_tenantProvider.UserId, ct);
@@ -211,16 +218,17 @@ public sealed class SyncPushHandler
         }
 
         var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
-        if (station is null || !station.IsActive)
+        if (station is null)
         {
-            return Result<(User, Station)>.Failure(ApplicationErrorCodes.StationInactive, "المحطة غير نشطة.");
+            return Result<(User, Station)>.Failure(ApplicationErrorCodes.StationInactive, "المحطة غير موجودة.");
         }
 
-        if (!station.IsLicenseUsable(now))
+        // Fair Licensing: when Expired or Suspended, block new readings/phone/meter updates
+        // while ALWAYS allowing pending offline Payments to sync so street cash receipts are never stranded.
+        if (!station.CanAcceptNewOperations(now) && (hasNewOperationalItems || !hasPayments))
         {
-            return Result<(User, Station)>.Failure(
-                ApplicationErrorCodes.StationLicenseExpired,
-                "انتهت صلاحية ترخيص المحطة وفترة السماح.");
+            var licenseError = LicenseGuard.CheckNewOperations(station, now)!;
+            return Result<(User, Station)>.Failure(licenseError);
         }
 
         return Result<(User, Station)>.Success((user, station));
@@ -605,6 +613,7 @@ public sealed class SyncPushHandler
 
         if (_smsOutboxRepository is not null &&
             station.IsSmsEnabled &&
+            station.CanAcceptNewOperations(now) &&
             YemeniDataNormalizer.IsValidYemeniPhone(subscriber.Phone))
         {
             string payRefKey = $"pay:{payment.ClientReceiptUuid}";

@@ -10,6 +10,7 @@ using PowerStation.API.Common;
 using PowerStation.Application.Common.Interfaces;
 using PowerStation.Application.Common.Utilities;
 using PowerStation.Application.Features.Auth;
+using PowerStation.Application.Features.SuperAdmin;
 using PowerStation.Domain.Entities;
 using PowerStation.Domain.Enums;
 using PowerStation.Infrastructure.Persistence;
@@ -68,6 +69,14 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>, 
         var now = DateTime.UtcNow;
 
         await db.Database.EnsureCreatedAsync();
+
+        // Platform SuperAdmin
+        var superAdmin = PlatformAdministrator.Create(
+            "مدير المنصة للاختبار",
+            "superadmin",
+            hasher.Hash("SuperAdmin@1234"),
+            now);
+        await db.PlatformAdministrators.AddAsync(superAdmin);
 
         // Station A
         var stationA = Station.Create(
@@ -156,6 +165,23 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>, 
         response.EnsureSuccessStatusCode();
 
         var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOptions);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", envelope!.Data!.AccessToken);
+
+        return envelope.Data;
+    }
+
+    public static async Task<SuperAdminAuthResponse> LoginSuperAdminAsync(
+        HttpClient client,
+        string username,
+        string password)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/super-admin/auth/login",
+            new SuperAdminLoginCommand(username, password));
+        response.EnsureSuccessStatusCode();
+
+        var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<SuperAdminAuthResponse>>(JsonOptions);
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", envelope!.Data!.AccessToken);
 

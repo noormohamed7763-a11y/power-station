@@ -48,10 +48,12 @@ public abstract class ApiControllerBase : ControllerBase
         {
             ApplicationErrorCodes.InvalidCredentials or
             ApplicationErrorCodes.InvalidRefreshToken or
-            ApplicationErrorCodes.UserInactive => StatusCodes.Status401Unauthorized,
+            ApplicationErrorCodes.UserInactive or
+            ApplicationErrorCodes.PlatformAdminInactive => StatusCodes.Status401Unauthorized,
 
             ApplicationErrorCodes.Forbidden or
             ApplicationErrorCodes.StationInactive or
+            ApplicationErrorCodes.StationSuspended or
             ApplicationErrorCodes.StationLicenseExpired => StatusCodes.Status403Forbidden,
 
             ApplicationErrorCodes.NotFound => StatusCodes.Status404NotFound,

@@ -24,13 +24,26 @@ public sealed class DatabaseSeeder
 
     public async Task SeedDevelopmentAsync(CancellationToken ct = default)
     {
+        DateTime now = _dateTimeProvider.UtcNow;
+
+        // Seed Development-only SuperAdmin if none exists yet
+        if (!await _db.PlatformAdministrators.AsNoTracking().AnyAsync(ct))
+        {
+            var devSuperAdmin = PlatformAdministrator.Create(
+                fullName: "مدير المنصة (تطوير)",
+                username: "superadmin",
+                passwordHash: _passwordHasher.Hash("SuperAdmin@1234"),
+                createdAtUtc: now);
+
+            await _db.PlatformAdministrators.AddAsync(devSuperAdmin, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
         // Explicitly unauthenticated Development-only seeding flow
         if (await _db.Stations.IgnoreQueryFilters().AnyAsync(ct))
         {
             return;
         }
-
-        DateTime now = _dateTimeProvider.UtcNow;
 
         var station = Station.Create(
             name: "محطة الأمل الكهربائية التجارية",
@@ -115,5 +128,32 @@ public sealed class DatabaseSeeder
 
         await _db.Subscribers.AddRangeAsync([sub1, sub2], ct);
         await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> EnsureProductionSuperAdminBootstrapAsync(
+        string? username,
+        string? password,
+        string? fullName,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            return false;
+        }
+
+        if (await _db.PlatformAdministrators.AsNoTracking().AnyAsync(ct))
+        {
+            return false;
+        }
+
+        var admin = PlatformAdministrator.Create(
+            string.IsNullOrWhiteSpace(fullName) ? "مدير المنصة" : fullName.Trim(),
+            username,
+            _passwordHasher.Hash(password),
+            _dateTimeProvider.UtcNow);
+
+        await _db.PlatformAdministrators.AddAsync(admin, ct);
+        await _db.SaveChangesAsync(ct);
+        return true;
     }
 }

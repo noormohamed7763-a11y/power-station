@@ -1,3 +1,4 @@
+using PowerStation.Application.Common.Models;
 using PowerStation.Domain.Enums;
 
 namespace PowerStation.Application.Features.Auth;
@@ -17,4 +18,5 @@ public sealed record AuthResponse(
     string AccessToken,
     string RefreshToken,
     DateTime AccessTokenExpiresAtUtc,
-    AuthenticatedUserDto User);
+    AuthenticatedUserDto User,
+    LicenseSummaryDto? License = null);

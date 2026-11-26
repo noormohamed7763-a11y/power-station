@@ -247,6 +247,12 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (dashboard.license != null &&
+                    (dashboard.license!.shouldShowWarningBanner ||
+                        dashboard.license!.shouldShowCriticalBanner)) ...<Widget>[
+                  _buildLicenseStatusBanner(dashboard.license!),
+                  const SizedBox(height: 12),
+                ],
                 if (dashboard.smsStatus.isGatewayPaused) ...<Widget>[
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -327,6 +333,66 @@ final class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScree
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildLicenseStatusBanner(LicenseSummary license) {
+    final bool isCritical = license.shouldShowCriticalBanner;
+    final Color fg = isCritical ? AppColors.danger : AppColors.warning;
+    final Color bg = isCritical ? AppColors.dangerTint : AppColors.warningTint;
+
+    final String title = switch (license.status) {
+      LicenseStatus.suspended => 'الترخيص معلق مؤقتاً',
+      LicenseStatus.expired => 'انتهت صلاحية الترخيص وفترة السماح',
+      LicenseStatus.gracePeriod => 'فترة السماح — متبقي ${license.daysRemaining} يوم',
+      LicenseStatus.active => 'تنبيه قرب انتهاء الترخيص — متبقي ${license.daysRemaining} يوم',
+    };
+
+    final String body = license.arabicNotice ??
+        (isCritical
+            ? 'تم إيقاف القراءات والدورات الجديدة مؤقتاً، بينما تبقى مزامنة سندات القبض المعلقة وتصفية العُهد وكشوفات الحسابات متاحة بالكامل.'
+            : 'يرجى التواصل مع إدارة المنصة لتجديد الاشتراك قبل انتهاء المهلة.');
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        border: Border.all(color: fg, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                isCritical ? Icons.gpp_bad_outlined : Icons.schedule_outlined,
+                color: fg,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.sectionTitle.copyWith(
+                    color: fg,
+                    fontFeatures: AppTypography.tabularFeatures,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: AppTypography.bodySecondary.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppTypography.tabularFeatures,
+            ),
+          ),
+        ],
       ),
     );
   }

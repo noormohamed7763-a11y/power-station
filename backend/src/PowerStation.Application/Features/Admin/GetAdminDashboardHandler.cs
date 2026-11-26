@@ -207,14 +207,16 @@ public sealed class GetAdminDashboardHandler
 
         var fieldAlerts = new FieldAlertsDto(anomalyAlerts, phoneAlerts, replacementAlerts);
 
+        DateTime now = _dateTimeProvider?.UtcNow ?? DateTime.UtcNow;
+
         SmsOutboxStats smsStats = default;
         if (_smsOutboxRepository is not null)
         {
-            DateTime startOfDay = (_dateTimeProvider?.UtcNow ?? DateTime.UtcNow).Date;
-            smsStats = await _smsOutboxRepository.GetStatsByStationAsync(station.Id, startOfDay, ct);
+            smsStats = await _smsOutboxRepository.GetStatsByStationAsync(station.Id, now.Date, ct);
         }
 
         var smsStatus = ManageSmsOutboxHandler.BuildSummary(station, smsStats);
+        var licenseSummary = LicenseSummaryBuilder.Build(station, now);
 
         return Result<AdminDashboardDto>.Success(new AdminDashboardDto(
             totalUnsettledCustody,
@@ -222,6 +224,7 @@ public sealed class GetAdminDashboardHandler
             pendingDtos,
             disconnectionList,
             fieldAlerts,
-            smsStatus));
+            smsStatus,
+            licenseSummary));
     }
 }

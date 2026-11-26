@@ -52,26 +52,24 @@ public sealed class LoginHandler
         }
 
         var station = await _stationRepository.GetByIdAsync(user.StationId, ct);
-        if (station is null || !station.IsActive)
+        if (station is null)
         {
             return Result<AuthResponse>.Failure(
                 ApplicationErrorCodes.StationInactive,
-                "حساب المحطة غير نشط حالياً.");
+                "حساب المحطة غير موجود.");
         }
 
-        if (!station.IsLicenseUsable(_dateTimeProvider.UtcNow))
-        {
-            return Result<AuthResponse>.Failure(
-                ApplicationErrorCodes.StationLicenseExpired,
-                "انتهت صلاحية ترخيص المحطة وفترة السماح. يرجى تجديد الترخيص.");
-        }
+        // Fair Licensing: allow login even when Expired/Suspended so Admin can settle custody,
+        // view ledgers, and collectors can sync pending offline receipts while new operations remain blocked.
+        var licenseSummary = LicenseSummaryBuilder.Build(station, _dateTimeProvider.UtcNow);
 
         var tokens = await _tokenService.IssueTokensAsync(user, ct);
         var response = new AuthResponse(
             tokens.AccessToken,
             tokens.RefreshToken,
             tokens.AccessTokenExpiresAtUtc,
-            new AuthenticatedUserDto(user.Id, user.StationId, user.FullName, user.Phone, user.Role));
+            new AuthenticatedUserDto(user.Id, user.StationId, user.FullName, user.Phone, user.Role),
+            licenseSummary);
 
         return Result<AuthResponse>.Success(response);
     }

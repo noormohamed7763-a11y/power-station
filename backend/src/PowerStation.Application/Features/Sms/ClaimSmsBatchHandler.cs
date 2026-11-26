@@ -36,21 +36,13 @@ public sealed class ClaimSmsBatchHandler
 
         DateTime now = _dateTimeProvider.UtcNow;
         var station = await _stationRepository.GetByIdAsync(_tenantProvider.StationId, ct);
-        if (station is null || !station.IsActive)
+        var licenseError = LicenseGuard.CheckNewOperations(station, now);
+        if (licenseError is not null)
         {
-            return Result<ClaimSmsBatchResultDto>.Failure(
-                ApplicationErrorCodes.StationInactive,
-                "المحطة غير نشطة.");
+            return Result<ClaimSmsBatchResultDto>.Failure(licenseError);
         }
 
-        if (!station.IsLicenseUsable(now))
-        {
-            return Result<ClaimSmsBatchResultDto>.Failure(
-                ApplicationErrorCodes.StationLicenseExpired,
-                "انتهت صلاحية ترخيص المحطة وفترة السماح.");
-        }
-
-        station.RecordGatewayHeartbeat(now);
+        station!.RecordGatewayHeartbeat(now);
 
         if (station.IsSmsGatewayPaused || !station.IsSmsEnabled)
         {
