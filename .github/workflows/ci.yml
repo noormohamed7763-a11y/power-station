@@ -1,0 +1,97 @@
+name: PowerStation CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: .NET 10 Backend (Build & Unit Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore & Build (Warnings as Errors)
+        run: dotnet build PowerStation.sln -c Release
+
+      - name: Run Domain & Application Tests
+        run: |
+          dotnet test tests/PowerStation.Domain.Tests/PowerStation.Domain.Tests.csproj -c Release --no-build --verbosity minimal
+          dotnet test tests/PowerStation.Application.Tests/PowerStation.Application.Tests.csproj -c Release --no-build --verbosity minimal
+
+  flutter-main-app:
+    name: Flutter Main App (Analyze & Test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/power_station_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Static Analysis & Tests
+        run: |
+          flutter analyze
+          flutter test
+
+  flutter-sms-gateway:
+    name: Flutter SMS Gateway App (Analyze & Test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/sms_gateway_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Static Analysis & Tests
+        run: |
+          flutter analyze
+          flutter test
+
+  web-and-deploy-checks:
+    name: SuperAdmin Web Portal & Deploy Scripts Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check ES6 JS Syntax (SuperAdmin Portal)
+        run: |
+          for f in web/super_admin_portal/js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Check Backup & Restore Bash Scripts Syntax
+        run: |
+          bash -n deploy/backup/backup_db.sh
+          bash -n deploy/backup/restore_db.sh

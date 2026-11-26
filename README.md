@@ -9,14 +9,18 @@
 ```text
 PowerStation/
 ├── AGENTS.md                         # دستور الهندسة المعمارية والمحاسبة والأمان
+├── LICENSE                           # رخصة الملكية التجارية الخاصة
 ├── README.md                         # هذا الملف (المرجع الشامل للمنظومة)
+├── .github/workflows/ci.yml          # فحص وبناء واختبار تلقائي عبر GitHub Actions
 ├── backend/                          # ASP.NET Core Web API (.NET 10 LTS + EF Core + SQL Server)
 │   ├── src/
 │   │   ├── PowerStation.Domain/          # الكيانات والقواعد المحاسبية (صفر حزم خارجية)
 │   │   ├── PowerStation.Application/     # حالات الاستخدام، محرك التعرفة، المزامنة، الاستيراد، SuperAdmin
 │   │   ├── PowerStation.Infrastructure/  # EF Core، الفلاتر العامة للعزل، JWT، المستودعات، الهجرات
 │   │   └── PowerStation.API/             # وحدات التحكم، التحصين الإنتاجي، الغلاف العربي الموحد
-│   └── tests/                            # 113 اختباراً (Domain + Application + SQL LocalDB Integration)
+│   └── tests/                            # 115 اختباراً (Domain + Application + SQL LocalDB Integration)
+├── deploy/                           # Docker الإنتاجي، Caddy HTTPS، وسكربتات النسخ المشفّر AES-256
+├── docs/DEPLOYMENT.md                # دليل النشر والتشغيل الإنتاجي باللغة العربية
 ├── mobile/
 │   ├── power_station_app/            # تطبيق المحصلين ومديري المحطات (Flutter + Drift SQLite + Riverpod)
 │   └── sms_gateway_app/              # تطبيق بوابة رسائل SMS المستقل لأندرويد (Dual-SIM + Anti-Spam)
