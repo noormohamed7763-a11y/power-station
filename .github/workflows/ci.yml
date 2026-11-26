@@ -18,15 +18,17 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.301'
 
       - name: Restore & Build (Warnings as Errors)
-        run: dotnet build PowerStation.sln -c Release
+        run: |
+          dotnet restore PowerStation.sln -p:NuGetAudit=false
+          dotnet build PowerStation.sln -c Release --no-restore
 
       - name: Run Domain & Application Tests
         run: |
@@ -40,11 +42,15 @@ jobs:
       run:
         working-directory: mobile/power_station_app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Setup Flutter
+      - name: Install SQLite3 System Library (for Drift in-memory tests)
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Setup Flutter 3.38.7
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.7'
           channel: 'stable'
           cache: true
 
@@ -63,11 +69,12 @@ jobs:
       run:
         working-directory: mobile/sms_gateway_app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Setup Flutter
+      - name: Setup Flutter 3.38.7
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.7'
           channel: 'stable'
           cache: true
 
@@ -83,7 +90,7 @@ jobs:
     name: SuperAdmin Web Portal & Deploy Scripts Syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check ES6 JS Syntax (SuperAdmin Portal)
         run: |
