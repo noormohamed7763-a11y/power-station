@@ -259,7 +259,7 @@ final class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 20),
                       const Text(
-                        'الإصدار 0.1.0  •  يعمل بكفاءة بدون اتصال بالإنترنت',
+                        'يدعم العمل بدون إنترنت  •  v1.0',
                         textAlign: TextAlign.center,
                         style: AppTypography.caption,
                       ),

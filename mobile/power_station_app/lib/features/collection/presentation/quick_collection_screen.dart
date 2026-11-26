@@ -301,15 +301,45 @@ final class _QuickCollectionScreenState extends ConsumerState<QuickCollectionScr
                   const SizedBox(height: 10),
                 ],
                 if (sub.cachedBalance > 0) ...<Widget>[
-                  OutlinedButton(
-                    onPressed: canCollect
-                        ? () {
-                            setState(() {
-                              _amountController.text = sub.cachedBalance.toString();
-                            });
-                          }
-                        : null,
-                    child: Text('تسديد كامل المديونية (${sub.cachedBalance.toYemeniRial()})'),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          onPressed: canCollect
+                              ? () {
+                                  setState(() {
+                                    _amountController.text = sub.cachedBalance.toString();
+                                  });
+                                }
+                              : null,
+                          child: Text('تسديد كامل المديونية (${sub.cachedBalance.toYemeniRial()})'),
+                        ),
+                      ),
+                      if (sub.cachedBalance >= 2) ...<Widget>[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            onPressed: canCollect
+                                ? () {
+                                    setState(() {
+                                      _amountController.text = (sub.cachedBalance ~/ 2).toString();
+                                    });
+                                  }
+                                : null,
+                            child: const Text('نصف المبلغ'),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -369,6 +399,11 @@ final class _QuickCollectionScreenState extends ConsumerState<QuickCollectionScr
                   Text(
                     'المدفوع: ${state.lastReceipt!.amountPaid.toYemeniRial()}  •  المتبقي: ${state.lastReceipt!.remainingBalance.toYemeniRial()}',
                     style: AppTypography.body,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'تم إصدار السند بواسطة (المستلم): ${state.lastReceipt!.collectorFullName}',
+                    style: AppTypography.fieldLabel.copyWith(color: AppColors.primaryNavy),
                   ),
                   if (state.printWarningMessage != null) ...<Widget>[
                     const SizedBox(height: 8),

@@ -120,6 +120,18 @@ final class _FieldReadingScreenState extends ConsumerState<FieldReadingScreen> {
                   ),
                 ],
               ),
+              if (state.subscribers.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(
+                    value: state.readCount / state.subscribers.length,
+                    minHeight: 6,
+                    backgroundColor: AppColors.border,
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.success),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

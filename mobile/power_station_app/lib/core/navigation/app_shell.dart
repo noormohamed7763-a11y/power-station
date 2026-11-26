@@ -196,6 +196,21 @@ final class _AppShellState extends ConsumerState<AppShell> {
     setState(() => _selectedIndex = 2);
   }
 
+  Future<void> _collectForSubscriberFromDirectory(int subscriberId) async {
+    await ref.read(collectionControllerProvider.notifier).selectSubscriberById(subscriberId);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (widget.user.role == UserRole.admin) {
+        _selectedIndex = 1;
+        _adminShowFieldReading = false;
+      } else {
+        _selectedIndex = 0;
+      }
+    });
+  }
+
   Widget _buildTabBody(int safeIndex) {
     // Strict Role Isolation: Employee role can NEVER access Admin screens
     if (widget.user.role != UserRole.admin) {
@@ -233,7 +248,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
             ),
           ],
         ),
-      2 => const SubscribersScreen(isAdmin: true),
+      2 => SubscribersScreen(
+            isAdmin: true,
+            onCollectForSubscriber: _collectForSubscriberFromDirectory,
+          ),
       3 => const AdminSettingsScreen(),
       _ => AdminDashboardScreen(onOpenSubscriberLedger: _openSubscriberLedgerFromDashboard),
     };
