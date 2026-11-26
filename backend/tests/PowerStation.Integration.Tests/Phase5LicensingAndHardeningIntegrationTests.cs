@@ -253,4 +253,59 @@ public sealed class Phase5LicensingAndHardeningIntegrationTests : IClassFixture<
             "Development");
         devAct.Should().NotThrow();
     }
+
+    [Fact]
+    public async Task SuperAdminToggleStatus_ShouldSuspendAndReactivateStationCleanly()
+    {
+        using var superClient = _factory.CreateClient();
+        await TestWebApplicationFactory.LoginSuperAdminAsync(superClient, "superadmin", "SuperAdmin@1234");
+
+        // Suspend Station B
+        var suspendResp = await superClient.PatchAsJsonAsync(
+            $"/api/v1/super-admin/stations/{_factory.Seeded.StationBId}/status",
+            new ToggleStationStatusRequest(IsActive: false));
+        suspendResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var suspendEnv = await suspendResp.Content.ReadFromJsonAsync<ApiResponse<LicenseSummaryDto>>(
+            TestWebApplicationFactory.JsonOptions);
+        suspendEnv!.Data!.Status.Should().Be(LicenseStatus.Suspended);
+
+        // Station B Admin can still log in and view Dashboard (showing Suspended),
+        // while creating a new subscriber is blocked with STATION_SUSPENDED
+        using var adminBClient = _factory.CreateClient();
+        var adminBAuth = await TestWebApplicationFactory.LoginAsync(adminBClient, "777200001", "AdminB@123");
+        adminBAuth.License!.Status.Should().Be(LicenseStatus.Suspended);
+
+        var blockedCreate = await adminBClient.PostAsJsonAsync(
+            "/api/v1/subscribers",
+            new CreateSubscriberCommand(1, 1, 99, "مشترك أثناء التعليق", "772999888", "MB-SUSP-1", 0m, 0L));
+        blockedCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var blockedEnv = await blockedCreate.Content.ReadFromJsonAsync<ApiResponse<object?>>(
+            TestWebApplicationFactory.JsonOptions);
+        blockedEnv!.Error!.Code.Should().Be(ApplicationErrorCodes.StationSuspended);
+
+        // Reactivate Station B
+        var reactivateResp = await superClient.PatchAsJsonAsync(
+            $"/api/v1/super-admin/stations/{_factory.Seeded.StationBId}/status",
+            new ToggleStationStatusRequest(IsActive: true));
+        reactivateResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var reactivateEnv = await reactivateResp.Content.ReadFromJsonAsync<ApiResponse<LicenseSummaryDto>>(
+            TestWebApplicationFactory.JsonOptions);
+        reactivateEnv!.Data!.Status.Should().Be(LicenseStatus.Active);
+    }
+
+    [Fact]
+    public async Task SuperAdminLogin_WithInvalidCredentials_ShouldReturn401ArabicEnvelope()
+    {
+        using var client = _factory.CreateClient();
+        var resp = await client.PostAsJsonAsync(
+            "/api/v1/super-admin/auth/login",
+            new SuperAdminLoginCommand("superadmin", "WrongPassword!"));
+
+        resp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var env = await resp.Content.ReadFromJsonAsync<ApiResponse<object?>>(
+            TestWebApplicationFactory.JsonOptions);
+        env!.Success.Should().BeFalse();
+        env.Error!.Code.Should().Be(ApplicationErrorCodes.InvalidCredentials);
+        env.Error.Message.Should().NotBeNullOrWhiteSpace();
+    }
 }

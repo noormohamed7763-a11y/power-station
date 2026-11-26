@@ -1,0 +1,50 @@
+# ==============================================================================
+# PowerStation API — Multi-Stage Production Dockerfile (.NET 10 LTS)
+# Build context: repository root (PowerStation/)
+# ==============================================================================
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Copy build props and project files first for optimal Docker layer caching
+COPY backend/Directory.Build.props backend/
+COPY backend/src/PowerStation.Domain/PowerStation.Domain.csproj backend/src/PowerStation.Domain/
+COPY backend/src/PowerStation.Application/PowerStation.Application.csproj backend/src/PowerStation.Application/
+COPY backend/src/PowerStation.Infrastructure/PowerStation.Infrastructure.csproj backend/src/PowerStation.Infrastructure/
+COPY backend/src/PowerStation.API/PowerStation.API.csproj backend/src/PowerStation.API/
+
+RUN dotnet restore backend/src/PowerStation.API/PowerStation.API.csproj
+
+# Copy source code and publish Release build
+COPY backend/src/ backend/src/
+RUN dotnet publish backend/src/PowerStation.API/PowerStation.API.csproj \
+    -c Release \
+    -o /app/publish \
+    --no-restore \
+    /p:UseAppHost=false
+
+# ==============================================================================
+# Runtime Stage — Minimal ASP.NET Core 10 image running as non-root user
+# ==============================================================================
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+
+# Create dedicated non-root user
+RUN adduser --disabled-password --gecos "" --uid 10001 appuser \
+    && mkdir -p /app \
+    && chown -R appuser:appuser /app
+
+COPY --from=build --chown=appuser:appuser /app/publish ./
+
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_EnableDiagnostics=0
+
+EXPOSE 8080
+
+USER appuser
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/v1/health/live HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q 200"]
+
+ENTRYPOINT ["dotnet", "PowerStation.API.dll"]

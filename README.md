@@ -92,8 +92,8 @@ python -m http.server 8085
 
 | المشروع | البناء / التحليل الساكن | الاختبارات الآلية |
 | :--- | :--- | :--- |
-| **`backend/`** (`.NET 10`) | `0` تحذيرات، `0` أخطاء (`TreatWarningsAsErrors`) | **113 / 113** ناجح (`44` Domain + `49` Application + `20` Integration) |
-| **`mobile/power_station_app/`** | `0` ملاحظات (`flutter analyze`) | **56 / 56** ناجح |
-| **`mobile/sms_gateway_app/`** | `0` ملاحظات (`flutter analyze`) | **9 / 9** ناجح |
+| **`backend/`** (`.NET 10`) | `0` تحذيرات، `0` أخطاء (`TreatWarningsAsErrors`) | **115 / 115** ناجح (`44` Domain + `49` Application + `22` Integration) |
+| **`mobile/power_station_app/`** | `0` ملاحظات (`flutter analyze`) | **58 / 58** ناجح |
+| **`mobile/sms_gateway_app/`** | `0` ملاحظات (`flutter analyze`) | **11 / 11** ناجح |
 | **`web/super_admin_portal/`** | Zero-Dependency ES6 + `Cairo` محلي | مربوط 1:1 مع اختبارات تكامل `/api/v1/super-admin/*` |
-| **الإجمالي** | **نظيف بالكامل** | **178 / 178 اختباراً ناجحاً (100%)** |
+| **الإجمالي** | **نظيف بالكامل** | **184 / 184 اختباراً ناجحاً (100%)** |

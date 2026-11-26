@@ -64,6 +64,8 @@ build/
 # ==============================================================================
 .env
 .env.*
+!.env.example
+*.enc
 appsettings.Production.json
 appsettings.Local.json
 appsettings.*.local.json

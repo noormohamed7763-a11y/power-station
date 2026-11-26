@@ -1,0 +1,4 @@
+# PowerStation Daily Encrypted Database Backup Schedule
+# Runs every night at 00:00 UTC (03:00 AM Yemen Time / Asia/Aden)
+# Install with: crontab -e
+0 0 * * * /opt/powerstation/deploy/backup/backup_db.sh >> /var/log/powerstation-backup.log 2>&1
