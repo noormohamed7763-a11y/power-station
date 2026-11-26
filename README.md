@@ -1,59 +1,99 @@
-# PowerStation
+# PowerStation — منظومة إدارة محطات الكهرباء التجارية في اليمن
 
-**Offline-First, Multi-Tenant Electricity Billing, Field Meter Reading, Cash Collection & Thermal Receipt Platform** built for private commercial power stations in Yemen.
+منظومة متكاملة **متعددة المحطات (`Multi-Tenant`) وتعمل بدون إنترنت (`Offline-First`)** لقراءة العدادات ميدانياً، الفوترة الأسبوعية، التحصيل النقدي الفوري، الطباعة الحرارية العربية، إشعارات SMS الاقتصادية، وإدارة التراخيص التجارية.
 
-## Overview
+---
 
-PowerStation enables field collectors and office staff to read meters, compute exact Yemeni Rial bills (with zero rounding), collect full/partial/advance payments, and print Arabic thermal receipts with zero internet dependency—while synchronizing deterministically into a multi-tenant ASP.NET Core + SQL Server backend with strict custody, anti-fraud, and remote admin monitoring.
-
-## Monorepo Layout
+## هيكلة المنظومة (Monorepo Architecture)
 
 ```text
 PowerStation/
-├── AGENTS.md        # Master architecture, domain invariants & engineering constitution
-├── docs/            # Architecture Decision Records (ADRs) & design specs
-├── backend/         # ASP.NET Core Web API (.NET 10 LTS) — Clean Architecture
+├── AGENTS.md                         # دستور الهندسة المعمارية والمحاسبة والأمان
+├── README.md                         # هذا الملف (المرجع الشامل للمنظومة)
+├── backend/                          # ASP.NET Core Web API (.NET 10 LTS + EF Core + SQL Server)
 │   ├── src/
-│   │   ├── PowerStation.Domain/         # Pure C# entities, byte enums, DomainException
-│   │   ├── PowerStation.Application/    # Feature-sliced handlers, Tariff Engine, Sync Engine, Normalizer
-│   │   ├── PowerStation.Infrastructure/ # EF Core + SQL Server, Global Tenant Filters, JWT/BCrypt
-│   │   └── PowerStation.API/            # Thin /api/v1 controllers, Unified Envelope, Swagger, Rate Limiter
-│   └── tests/
-│       ├── PowerStation.Domain.Tests/
-│       ├── PowerStation.Application.Tests/
-│       └── PowerStation.Integration.Tests/
-└── mobile/          # Flutter Offline-First App (Drift + Riverpod) — Upcoming (Step 2.4)
+│   │   ├── PowerStation.Domain/          # الكيانات والقواعد المحاسبية (صفر حزم خارجية)
+│   │   ├── PowerStation.Application/     # حالات الاستخدام، محرك التعرفة، المزامنة، الاستيراد، SuperAdmin
+│   │   ├── PowerStation.Infrastructure/  # EF Core، الفلاتر العامة للعزل، JWT، المستودعات، الهجرات
+│   │   └── PowerStation.API/             # وحدات التحكم، التحصين الإنتاجي، الغلاف العربي الموحد
+│   └── tests/                            # 113 اختباراً (Domain + Application + SQL LocalDB Integration)
+├── mobile/
+│   ├── power_station_app/            # تطبيق المحصلين ومديري المحطات (Flutter + Drift SQLite + Riverpod)
+│   └── sms_gateway_app/              # تطبيق بوابة رسائل SMS المستقل لأندرويد (Dual-SIM + Anti-Spam)
+└── web/
+    └── super_admin_portal/           # بوابة الويب لمدير المنصة (SuperAdmin) لتجهيز المحطات والتراخيص
 ```
 
-## Tech Stack
+---
 
-- **Backend:** `.NET 10 (LTS)`, C# 14, ASP.NET Core Web API, Clean Architecture
-- **Persistence:** Entity Framework Core 10 + SQL Server (`TINYINT` enums, `BIGINT` exact YER money, `decimal(12,2)` kWh readings, Global Multi-Tenancy Query Filters)
-- **Security & API:** JWT Bearer (15-min access + rotating hashed refresh tokens), BCrypt (work factor 11), built-in Rate Limiting, 100% Arabic Unified JSON Response Envelope, Swagger UI (Development)
-- **Testing:** xUnit, FluentAssertions, NSubstitute, `WebApplicationFactory` on isolated `MSSQLLocalDB` databases + automated Clean Architecture Guard Tests (**86/86 passing**)
-- **Mobile (Upcoming):** Flutter, Drift (SQLite), Riverpod, Freezed, Bluetooth ESC/POS 1-bit Arabic Bitmap thermal printing
+## مصفوفة الأدوار والصلاحيات (Role-Based Architecture)
 
-## Getting Started (Local Development)
+| الدور | التطبيق / المنصة | الصلاحيات والصفحات الأساسية |
+| :--- | :--- | :--- |
+| **`SuperAdmin`** *(مدير المنصة)* | `web/super_admin_portal/` | استعراض جميع المحطات، تجهيز محطة جديدة في معاملة `ACID` واحدة، تجديد التراخيص (شهري/سنوي/دائم `2099`)، تعليق وإعادة تفعيل المحطات. معزول تماماً عن بيانات المشتركين داخل المحطات. |
+| **`Admin`** *(مدير / مالك المحطة)* | `mobile/power_station_app/` | **4 تبويبات:** (1) `لوحة المتابعة` (العُهد اللحظية، تصفية العهدة، اعتماد الإلغاءات، كشف الفصل المزدوج، تنبيهات الميدان، تنبيه الترخيص وبوابة SMS)، (2) `التحصيل والقراءات`، (3) `المشتركون` (إضافة مشترك، استيراد Excel/CSV، كشف الحساب، سجل الهاتف والعداد)، (4) `الإدارة` (حالة الترخيص، إنشاء/إيقاف الموظفين فوراً، الدورات، الخطط، التسعيرة، بوابة SMS). |
+| **`Employee`** *(المحصل / القارئ)* | `mobile/power_station_app/` | **3 تبويبات فقط:** (1) `التحصيل السريع` (بحث أوفلاين بالاسم/الهاتف/الرقم القديم/العداد + سداد وطباعة فورية)، (2) `النزول الميداني` (ترتيب السير، قراءة، تنبيه شذوذ، بيت مغلق، عداد تالف/استبدال، تحصيل فوري بالشارع)، (3) `عهدتي والمزامنة` (عهدته الشخصية فقط، إعادة الطباعة، طلب إلغاء، الطابعة الحرارية). |
+| **بوابة الرسائل** *(هاتف المكتب)* | `mobile/sms_gateway_app/` | مصادقة بـ `X-Gateway-Key`، سحب الرسائل حسب الأولوية، توزيع تلقائي على الشريحتين (`Dual-SIM Round-Robin`)، فاصل عشوائي `[15–25]` ثانية لمكافحة الحظر، وإيقاف تلقائي عند 5 إخفاقات متتالية. |
 
-### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- SQL Server LocalDB (`MSSQLLocalDB`) or SQL Server instance
+---
 
-### Build & Run All Tests
-```powershell
+## الضوابط المالية والميدانية غير القابلة للتنازل
+
+1. **حسابات دقيقة بالريال اليمني:** جميع المبالغ تُخزّن كأعداد صحيحة `64-bit` (`BIGINT` / `long` / `int`) بدون أي تقريب عشوائي.
+2. **دفتر أستاذ مالي غير قابل للتعديل (`LedgerEntries`):** لا يُعدّل رصيد المشترك مباشرة أبداً؛ كل حركة (فاتورة، سند قبض، رسوم إضافية، عكس إلغاء) تُقيد كسطر دائم.
+3. **الطباعة الحرارية العربية (58mm / 80mm):** تحويل الإيصال إلى صورة أحادية اللون (`1-bit Monochrome Bitmap`) بخط `Cairo` المدمج محلياً مع نسبة إلزامية للموظف (`المستلم: [الاسم]`) وتتبع النسخة (`[نسخة أصلية]` مقابل `[نسخة مكررة - رقم X]`).
+4. **مبدأ الترخيص العادل وفترة السماح (7 أيام):** عند انتهاء الترخيص أو التعليق تتوقف القراءات والدورات والمشتركون الجدد فقط، بينما تبقى **مزامنة سندات القبض المعلقة، تصفية العُهد النقدية، وكشوفات الحسابات متاحة بالكامل** حتى لا تضيع أموال المحطة.
+5. **الحماية الميدانية:** سجل تغييرات الهواتف مع البحث بالرقم القديم، استبدال العدادات التالفة وتصفير `9999 -> 0000`، وكشف الشذوذ الإحصائي للاستهلاك.
+
+---
+
+## التشغيل والاختبار المحلي السريع
+
+### 1. الواجهة الخلفية (`.NET 10 Backend`)
+```bash
 cd backend
 dotnet build
 dotnet test
-```
-
-### Run the API Locally
-```powershell
-cd backend
 dotnet run --project src/PowerStation.API
 ```
+- **Swagger UI (تطوير فقط):** `http://localhost:5120/swagger`
+- **نقاط الفحص:** `GET /api/v1/health` • `GET /api/v1/health/live` • `GET /api/v1/health/ready`
+- **بيانات التطوير الافتراضية (Development Only):**
+  - `SuperAdmin`: `superadmin` / `SuperAdmin@1234`
+  - `Admin`: `777000001` / `Admin@1234`
+  - `Employee`: `777000002` / `Emp@1234`
 
-In `Development` mode, the API automatically applies pending EF Core migrations and seeds sample station data:
-- **Swagger UI:** http://localhost:5120/swagger
-- **Health Check:** http://localhost:5120/api/v1/health
-- **Seeded Dev Admin:** Phone `777000001` | Password `Admin@1234`
-- **Seeded Dev Employee:** Phone `777000002` | Password `Emp@1234`
+### 2. تطبيق المحصلين والمدير (`mobile/power_station_app/`)
+```bash
+cd mobile/power_station_app
+flutter pub get
+flutter analyze
+flutter test
+```
+
+### 3. تطبيق بوابة الرسائل المستقل (`mobile/sms_gateway_app/`)
+```bash
+cd mobile/sms_gateway_app
+flutter pub get
+flutter analyze
+flutter test
+```
+
+### 4. بوابة الويب لمدير المنصة (`web/super_admin_portal/`)
+```bash
+cd web/super_admin_portal
+python -m http.server 8085
+# ثم افتح http://localhost:8085
+```
+
+---
+
+## حالة الاختبارات والجودة (Verification Gate)
+
+| المشروع | البناء / التحليل الساكن | الاختبارات الآلية |
+| :--- | :--- | :--- |
+| **`backend/`** (`.NET 10`) | `0` تحذيرات، `0` أخطاء (`TreatWarningsAsErrors`) | **113 / 113** ناجح (`44` Domain + `49` Application + `20` Integration) |
+| **`mobile/power_station_app/`** | `0` ملاحظات (`flutter analyze`) | **56 / 56** ناجح |
+| **`mobile/sms_gateway_app/`** | `0` ملاحظات (`flutter analyze`) | **9 / 9** ناجح |
+| **`web/super_admin_portal/`** | Zero-Dependency ES6 + `Cairo` محلي | مربوط 1:1 مع اختبارات تكامل `/api/v1/super-admin/*` |
+| **الإجمالي** | **نظيف بالكامل** | **178 / 178 اختباراً ناجحاً (100%)** |

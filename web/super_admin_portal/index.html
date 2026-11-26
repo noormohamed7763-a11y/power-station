@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بوابة مدير المنصة — PowerStation SuperAdmin</title>
+  <link rel="stylesheet" href="./styles/institutional.css" />
+</head>
+<body>
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <section id="login-view" class="login-shell">
+    <header class="login-header">
+      <div class="login-header-inner">
+        <button id="btn-login-server-cfg" type="button" class="icon-btn icon-btn-inverse" title="إعدادات رابط الخادم" aria-label="إعدادات رابط الخادم">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <div class="emblem-wrap" aria-hidden="true">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+            <path d="M32 4L55 12V34.5C55 47.5 44.5 55.5 32 60C19.5 55.5 9 47.5 9 34.5V12L32 4Z" fill="#13293D" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M37 12L19 34.5H31L27 52L45 29.5H33L37 12Z" fill="#B5893D"/>
+          </svg>
+        </div>
+        <h1 class="login-title">نظام إدارة محطات الكهرباء</h1>
+        <p class="login-subtitle">بوابة مدير المنصة (SuperAdmin) — تجهيز المحطات والتراخيص</p>
+      </div>
+    </header>
+
+    <main class="login-body">
+      <div class="card login-card">
+        <div class="card-header">
+          <h2 class="card-title">تسجيل دخول مدير المنصة</h2>
+        </div>
+        <div class="card-body">
+          <div id="login-error" class="alert alert-danger hidden" role="alert"></div>
+
+          <form id="login-form" novalidate>
+            <div class="form-group">
+              <label for="login-username" class="field-label">اسم المستخدم</label>
+              <input id="login-username" name="username" type="text" class="input ltr-input" placeholder="superadmin" autocomplete="username" required />
+            </div>
+
+            <div class="form-group">
+              <label for="login-password" class="field-label">كلمة المرور</label>
+              <div class="password-wrap">
+                <input id="login-password" name="password" type="password" class="input" placeholder="أدخل كلمة المرور" autocomplete="current-password" required />
+                <button id="btn-toggle-password" type="button" class="password-toggle" title="إظهار / إخفاء كلمة المرور">إظهار</button>
+              </div>
+            </div>
+
+            <div class="server-pill">
+              <span class="caption">الخادم المتصل:</span>
+              <code id="login-server-label" class="numeric ltr-inline"></code>
+            </div>
+
+            <button id="btn-login-submit" type="submit" class="btn btn-primary btn-block">
+              تسجيل الدخول
+            </button>
+          </form>
+        </div>
+      </div>
+      <p class="login-footer">PowerStation Commercial Platform • SuperAdmin Portal v1.0</p>
+    </main>
+  </section>
+
+  <!-- ==================== PORTAL SHELL ==================== -->
+  <div id="portal-view" class="portal-shell hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M32 4L55 12V34.5C55 47.5 44.5 55.5 32 60C19.5 55.5 9 47.5 9 34.5V12L32 4Z" fill="#13293D" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M37 12L19 34.5H31L27 52L45 29.5H33L37 12Z" fill="#B5893D"/>
+        </svg>
+        <div>
+          <div class="topbar-title">بوابة مدير المنصة (SuperAdmin)</div>
+          <div id="topbar-admin-meta" class="topbar-subtitle"></div>
+        </div>
+      </div>
+
+      <nav class="topbar-nav" aria-label="التنقل الرئيسي">
+        <button id="nav-stations" type="button" class="nav-tab active" data-tab="stations">المحطات والتراخيص</button>
+        <button id="nav-provision" type="button" class="nav-tab" data-tab="provision">+ تجهيز محطة جديدة</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-refresh-stations" type="button" class="btn btn-outline-inverse btn-sm">تحديث</button>
+        <button id="btn-logout" type="button" class="btn btn-danger-inverse btn-sm">تسجيل الخروج</button>
+      </div>
+    </header>
+
+    <main class="portal-main">
+      <div id="portal-banner" class="alert hidden" role="status"></div>
+
+      <!-- TAB 1: STATIONS OVERVIEW -->
+      <section id="tab-stations">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">إجمالي المحطات</span>
+            <strong id="kpi-total-stations" class="kpi-value numeric">0</strong>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-label">محطات نشطة</span>
+            <strong id="kpi-active-stations" class="kpi-value numeric">0</strong>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-label">فترة السماح (7 أيام)</span>
+            <strong id="kpi-grace-stations" class="kpi-value numeric">0</strong>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">منتهية / معلّقة</span>
+            <strong id="kpi-blocked-stations" class="kpi-value numeric">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">إجمالي المشتركين النشطين</span>
+            <strong id="kpi-total-subscribers" class="kpi-value numeric">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header card-header-wrap">
+            <h2 class="card-title">سجل المحطات وحالة التراخيص</h2>
+            <div class="toolbar">
+              <input id="stations-search" type="search" class="input input-sm" placeholder="بحث باسم المحطة أو الهاتف أو العنوان..." />
+              <div class="filter-group" role="group" aria-label="تصفية حسب حالة الترخيص">
+                <button type="button" class="chip active" data-filter="all">الكل</button>
+                <button type="button" class="chip" data-filter="1">نشطة</button>
+                <button type="button" class="chip" data-filter="2">فترة سماح</button>
+                <button type="button" class="chip" data-filter="3">منتهية</button>
+                <button type="button" class="chip" data-filter="4">معلّقة</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>المحطة</th>
+                  <th>حالة الترخيص</th>
+                  <th>تاريخ الانتهاء / المتبقي</th>
+                  <th>المشتركون / الموظفون</th>
+                  <th>آخر مزامنة</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="stations-tbody">
+                <tr>
+                  <td colspan="6" class="empty-cell">جارٍ تحميل بيانات المحطات...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PROVISION NEW STATION -->
+      <section id="tab-provision" class="hidden">
+        <div id="provision-result-card" class="card hidden">
+          <div class="card-header">
+            <h2 class="card-title text-success">تم تجهيز المحطة الجديدة بنجاح</h2>
+            <button id="btn-copy-handover" type="button" class="btn btn-outline btn-sm">نسخ بطاقة التسليم</button>
+          </div>
+          <div class="card-body">
+            <pre id="provision-handover-text" class="handover-box"></pre>
+            <div class="form-actions">
+              <button id="btn-go-stations" type="button" class="btn btn-primary">العودة لقائمة المحطات</button>
+              <button id="btn-provision-another" type="button" class="btn btn-outline">تجهيز محطة أخرى</button>
+            </div>
+          </div>
+        </div>
+
+        <form id="provision-form" novalidate>
+          <div class="provision-grid">
+            <!-- Section 1 -->
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">1. بيانات المحطة والتسعيرة الافتراضية</h2>
+              </div>
+              <div class="card-body">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prov-station-name" class="field-label">اسم المحطة</label>
+                    <input id="prov-station-name" type="text" class="input" placeholder="مثال: محطة النور الكهربائية" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-station-phone" class="field-label">هاتف المحطة (يمني)</label>
+                    <input id="prov-station-phone" type="tel" class="input ltr-input numeric" placeholder="77xxxxxxx" required />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="prov-address" class="field-label">العنوان / المدينة</label>
+                  <input id="prov-address" type="text" class="input" placeholder="مثال: صنعاء - شارع الستين" />
+                </div>
+
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="prov-kwh-price" class="field-label">سعر الكيلووات (ريال)</label>
+                    <input id="prov-kwh-price" type="number" min="1" class="input numeric" value="450" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-fixed-fee" class="field-label">الرسوم الأسبوعية (ريال)</label>
+                    <input id="prov-fixed-fee" type="number" min="0" class="input numeric" value="500" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-min-charge" class="field-label">الحد الأدنى (ريال)</label>
+                    <input id="prov-min-charge" type="number" min="0" class="input numeric" value="1500" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prov-disc-debt" class="field-label">سقف الفصل بالمديونية (ريال)</label>
+                    <input id="prov-disc-debt" type="number" min="0" class="input numeric" value="30000" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-disc-weeks" class="field-label">سقف الفصل بالأسابيع المتأخرة</label>
+                    <input id="prov-disc-weeks" type="number" min="0" class="input numeric" value="3" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prov-zone-name" class="field-label">اسم المنطقة الأولى</label>
+                    <input id="prov-zone-name" type="text" class="input" value="المنطقة الرئيسية" />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-cycle-name" class="field-label">اسم الدورة الافتتاحية</label>
+                    <input id="prov-cycle-name" type="text" class="input" value="الدورة الافتتاحية" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2 & 3 -->
+            <div class="provision-side">
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">2. نظام الترخيص والاشتراك</h2>
+                </div>
+                <div class="card-body">
+                  <div class="preset-row">
+                    <button type="button" class="btn btn-outline btn-xs" data-prov-preset="30">+ شهر</button>
+                    <button type="button" class="btn btn-outline btn-xs" data-prov-preset="90">+ 3 أشهر</button>
+                    <button type="button" class="btn btn-outline btn-xs" data-prov-preset="365">+ سنة</button>
+                    <button type="button" class="btn btn-outline btn-xs" data-prov-preset="perpetual">ترخيص دائم (2099)</button>
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-license-date" class="field-label">تاريخ انتهاء الترخيص (UTC)</label>
+                    <input id="prov-license-date" type="date" class="input ltr-input numeric" required />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">3. حساب مدير المحطة الأول</h2>
+                </div>
+                <div class="card-body">
+                  <div class="form-group">
+                    <label for="prov-admin-name" class="field-label">الاسم الكامل للمدير</label>
+                    <input id="prov-admin-name" type="text" class="input" placeholder="مثال: م. خالد علي" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-admin-phone" class="field-label">رقم هاتف المدير (للدخول)</label>
+                    <input id="prov-admin-phone" type="tel" class="input ltr-input numeric" placeholder="77xxxxxxx" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prov-admin-password" class="field-label">كلمة مرور المدير</label>
+                    <input id="prov-admin-password" type="password" minlength="6" class="input" placeholder="6 أحرف على الأقل" required />
+                  </div>
+
+                  <button id="btn-provision-submit" type="submit" class="btn btn-primary btn-block">
+                    تجهيز المحطة وإنشاء الحسابات
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== SERVER CONFIG MODAL ==================== -->
+  <div id="modal-server" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-server-title">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modal-server-title" class="card-title">إعدادات عنوان الخادم (API URL)</h3>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label for="server-url-input" class="field-label">رابط الخادم الأساسي</label>
+          <input id="server-url-input" type="url" class="input ltr-input" placeholder="http://localhost:5120" />
+        </div>
+        <div class="modal-actions">
+          <button id="btn-server-cancel" type="button" class="btn btn-outline">إلغاء</button>
+          <button id="btn-server-save" type="button" class="btn btn-primary">حفظ الرابط</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RENEW LICENSE MODAL ==================== -->
+  <div id="modal-license" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-license-title">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modal-license-title" class="card-title">تجديد ترخيص المحطة</h3>
+      </div>
+      <div class="card-body">
+        <p id="modal-license-station" class="body-secondary"></p>
+        <div class="preset-row">
+          <button type="button" class="btn btn-outline btn-xs" data-renew-preset="30">+ شهر</button>
+          <button type="button" class="btn btn-outline btn-xs" data-renew-preset="90">+ 3 أشهر</button>
+          <button type="button" class="btn btn-outline btn-xs" data-renew-preset="365">+ سنة</button>
+          <button type="button" class="btn btn-outline btn-xs" data-renew-preset="perpetual">دائم (2099)</button>
+        </div>
+        <div class="form-group">
+          <label for="renew-date-input" class="field-label">تاريخ الانتهاء الجديد</label>
+          <input id="renew-date-input" type="date" class="input ltr-input numeric" required />
+        </div>
+        <label class="checkbox-row">
+          <input id="renew-reactivate-chk" type="checkbox" checked />
+          <span>إعادة تفعيل المحطة تلقائياً إذا كانت معلّقة</span>
+        </label>
+        <div class="modal-actions">
+          <button id="btn-renew-cancel" type="button" class="btn btn-outline">إلغاء</button>
+          <button id="btn-renew-confirm" type="button" class="btn btn-primary">اعتماد التجديد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM STATUS MODAL ==================== -->
+  <div id="modal-status" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-status-title">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modal-status-title" class="card-title">تأكيد تغيير حالة المحطة</h3>
+      </div>
+      <div class="card-body">
+        <p id="modal-status-message" class="body-secondary"></p>
+        <div class="modal-actions">
+          <button id="btn-status-cancel" type="button" class="btn btn-outline">تراجع</button>
+          <button id="btn-status-confirm" type="button" class="btn btn-danger">تأكيد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
